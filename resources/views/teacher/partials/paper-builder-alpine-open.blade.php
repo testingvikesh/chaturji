@@ -24,6 +24,7 @@
     $selectedTopicIds = array_values(array_filter(array_map('strval', (array) $topicIdList), fn ($id) => $id !== ''));
     $selectedTargetMarks = (int) ($selectedTargetMarks ?? old('target_marks', 0));
     $holdCounts = (bool) ($holdCounts ?? false);
+    $markOptions = array_values($markOptions ?? [20, 30, 50, 70, 80, 100]);
 @endphp
 
 <script>
@@ -38,7 +39,7 @@ function teacherPaperBuilder(cfg) {
         topics: [],
         available: {},
         loadingCounts: false,
-        markOptions: @json($markOptions ?? [20, 30, 50, 70, 80, 100]),
+        markOptions: @json($markOptions),
         targetMarks: Number(cfg.targetMarks || 0),
         holdCounts: Boolean(cfg.holdCounts),
         paperTotal: 0,
