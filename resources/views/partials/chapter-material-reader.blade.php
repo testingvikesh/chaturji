@@ -490,14 +490,6 @@
                 style="border-color:#0f766e;background:#ecfdf5;color:#0f766e;">
             Mindmap
         </button>
-        @if ($storyCard['paragraphs'] !== [])
-            <button type="button"
-                    @click="openStudy('story')"
-                    class="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border px-3 text-xs sm:text-sm font-semibold shadow-sm transition"
-                    style="border-color:#c2410c;background:#fff7ed;color:#c2410c;">
-                Story
-            </button>
-        @endif
         @if ($storyCard['rows'] !== [])
             <button type="button"
                     @click="openStudy('wh')"
