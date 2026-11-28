@@ -76,7 +76,9 @@
     $introduction = $partition['introduction'];
     $trailer = $partition['trailer'];
     $importance = $partition['importance'];
-    $bodySections = $partition['body'];
+    $bodySections = $partition['body']->reject(
+        fn ($section) => (is_object($section) ? ($section->section_type ?? null) : ($section['section_type'] ?? null)) === 'story'
+    )->values();
 
     $orderedQuestionGroups = ChapterMaterialHelper::orderQuestionGroups(
         \App\Models\ChapterQuestion::filterReaderGroups($questionGroups)
