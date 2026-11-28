@@ -3,7 +3,7 @@
         <div>
             <span class="admin-section-label">Self Exam</span>
             <h2 class="admin-page-title">Create Self Exam</h2>
-            <p class="admin-page-subtitle">Materials chapter + topic wise generate · 20 / 30 / 50 / 70 / 100 marks</p>
+            <p class="admin-page-subtitle">Materials chapter + topic wise generate · {{ implode(' / ', $markOptions) }} marks</p>
         </div>
     </x-slot>
 

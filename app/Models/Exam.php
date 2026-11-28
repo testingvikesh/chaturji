@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
 
 class Exam extends Model
 {
-    public const SELF_MARK_OPTIONS = [20, 30, 50, 70, 100];
+    public const SELF_MARK_OPTIONS = [20, 30, 50, 70, 80, 100];
 
     public const SCHOOL_TIMEZONE = 'Asia/Kolkata';
 

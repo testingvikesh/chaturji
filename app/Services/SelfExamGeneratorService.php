@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
  */
 class SelfExamGeneratorService
 {
-    public const MARK_OPTIONS = [20, 30, 50, 70, 100];
+    public const MARK_OPTIONS = [20, 30, 50, 70, 80, 100];
 
     /**
      * @param  Collection<int, Material>  $materials
@@ -188,7 +188,7 @@ class SelfExamGeneratorService
     {
         if (! in_array($targetMarks, self::MARK_OPTIONS, true)) {
             throw ValidationException::withMessages([
-                'target_marks' => 'Please choose 20, 30, 50, 70, or 100 marks.',
+                'target_marks' => 'Please choose '.implode(', ', self::MARK_OPTIONS).' marks.',
             ]);
         }
     }

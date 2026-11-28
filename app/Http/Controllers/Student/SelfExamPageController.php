@@ -75,7 +75,7 @@ class SelfExamPageController extends BaseStudentController
             'standardName' => $this->standardName($user->standard),
             'selfExams' => $selfExams,
             'teacherExams' => $teacherExams,
-            'markOptions' => [20, 30, 50, 70, 100],
+            'markOptions' => \App\Services\SelfExamGeneratorService::MARK_OPTIONS,
             'selfExamDbReady' => $selfExamDbReady,
             'createUrl' => url('/student/exams/create'),
         ]);

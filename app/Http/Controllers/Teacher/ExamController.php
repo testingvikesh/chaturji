@@ -358,7 +358,7 @@ class ExamController extends Controller
         $target = (int) $request->input('target_marks');
         if (! in_array($target, SelfExamGeneratorService::MARK_OPTIONS, true)) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'target_marks' => 'Select total marks: 20, 30, 50, 70 or 100.',
+                'target_marks' => 'Select total marks: '.implode(', ', \App\Services\SelfExamGeneratorService::MARK_OPTIONS).'.',
             ]);
         }
 

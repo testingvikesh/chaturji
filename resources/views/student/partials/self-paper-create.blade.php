@@ -5,7 +5,7 @@
     $previewUrl = $previewUrl ?? '#';
     $cancelUrl = $cancelUrl ?? url('/student');
     $generateLabel = $generateLabel ?? 'Generate';
-    $markOptions = $markOptions ?? [20, 30, 50, 70, 100];
+    $markOptions = $markOptions ?? [20, 30, 50, 70, 80, 100];
     $alpineSubjects = $alpineSubjects ?? \App\Support\MaterialPaperBank::alpineSubjects($subjects);
 @endphp
 
@@ -431,7 +431,7 @@
 function selfPaperBuilder(cfg) {
     return {
         subjects: cfg.subjects || [],
-        markOptions: cfg.markOptions || [20, 30, 50, 70, 100],
+        markOptions: cfg.markOptions || [20, 30, 50, 70, 80, 100],
         countsUrl: cfg.countsUrl,
         previewUrl: cfg.previewUrl,
         subjectId: cfg.oldSubject ? String(cfg.oldSubject) : '',

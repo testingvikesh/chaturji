@@ -8,7 +8,7 @@
         $selectedTypeCounts = $config['type_counts'] ?? [];
         $selectedOptionalCounts = $config['optional_counts'] ?? [];
         $selectedMarksPerType = $config['marks_per_type'] ?? [];
-        $markChoices = [20, 30, 50, 70, 100];
+        $markChoices = \App\Services\SelfExamGeneratorService::MARK_OPTIONS;
         $savedTarget = (int) ($config['target_marks'] ?? 0);
         $paperTotal = (int) $exam->total_marks;
         $selectedTargetMarks = in_array($savedTarget, $markChoices, true) ? $savedTarget : 0;

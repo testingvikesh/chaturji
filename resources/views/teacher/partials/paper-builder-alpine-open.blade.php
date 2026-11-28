@@ -38,7 +38,7 @@ function teacherPaperBuilder(cfg) {
         topics: [],
         available: {},
         loadingCounts: false,
-        markOptions: [20, 30, 50, 70, 100],
+        markOptions: @json($markOptions ?? [20, 30, 50, 70, 80, 100]),
         targetMarks: Number(cfg.targetMarks || 0),
         holdCounts: Boolean(cfg.holdCounts),
         paperTotal: 0,
