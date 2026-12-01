@@ -23,6 +23,8 @@ class SettingController extends Controller
 
     public function edit(): View
     {
+        $this->removeInactiveTeacherSubjects();
+
         $teacher = auth()->user();
         $assignedGroups = $this->assignedGroups($teacher->id);
         $firstGroup = $assignedGroups->first();
@@ -92,6 +94,7 @@ class SettingController extends Controller
 
             foreach ($validIds as $subjectId) {
                 $others = TeacherSubject::query()
+                    ->forActiveTeachers()
                     ->with(['teacher:id,name', 'subject:id,name'])
                     ->where('medium', $medium)
                     ->where('subject_id', $subjectId)
@@ -229,6 +232,7 @@ class SettingController extends Controller
     private function formData(int $teacherId): array
     {
         $taken = TeacherSubject::query()
+            ->forActiveTeachers()
             ->with(['teacher:id,name', 'standard:id,name,slug'])
             ->get();
 
@@ -292,5 +296,14 @@ class SettingController extends Controller
     private static function maxTeachersForGrade(int $grade): int
     {
         return self::SHARED_MAX_TEACHERS;
+    }
+
+    private function removeInactiveTeacherSubjects(): void
+    {
+        TeacherSubject::query()
+            ->whereDoesntHave('teacher', function ($query) {
+                $query->where('role', 'teacher')->where('is_approved', true);
+            })
+            ->delete();
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -27,5 +28,12 @@ class TeacherSubject extends Model
     public function subject(): BelongsTo
     {
         return $this->belongsTo(Subject::class);
+    }
+
+    public function scopeForActiveTeachers(Builder $query): Builder
+    {
+        return $query->whereHas('teacher', function (Builder $teacher) {
+            $teacher->where('role', 'teacher')->where('is_approved', true);
+        });
     }
 }

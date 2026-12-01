@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\LoginLog;
+use App\Models\TeacherSubject;
 use App\Models\User;
 use App\Models\UserSession;
 use App\Support\ActivityLogger;
@@ -125,6 +126,7 @@ class TeacherController extends Controller
     {
         $this->ensureTeacher($teacher);
         $teacher->update(['is_approved' => false]);
+        TeacherSubject::query()->where('teacher_id', $teacher->id)->delete();
 
         ActivityLogger::log(
             'admin.user.pending',
