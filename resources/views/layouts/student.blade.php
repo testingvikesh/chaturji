@@ -8,10 +8,11 @@
     @include('layouts.partials.favicon')
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=poppins:400,500,600,700,800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.bunny.net/css?family=noto-sans-gujarati:400,500,600,700&display=swap" rel="stylesheet" />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         [x-cloak] { display: none !important; }
-        body.font-sans { font-family: 'Poppins', ui-sans-serif, system-ui, sans-serif; }
+        body.font-sans { font-family: 'Noto Sans Gujarati', 'Nirmala UI', 'Poppins', ui-sans-serif, system-ui, sans-serif; }
     </style>
 </head>
 <body class="font-sans antialiased">

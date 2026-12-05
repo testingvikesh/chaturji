@@ -127,12 +127,12 @@
                         </div>
                         <div class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                             <div class="rounded-lg bg-white/90 px-3 py-2">
-                                <p class="text-xs text-slate-500">{{ $L['ui_your_answer'] }}</p>
-                                <p class="text-slate-800">{{ $row['student_answer'] ?? '—' }}</p>
+                                <p style="font-family:'Noto Sans Gujarati','Nirmala UI',sans-serif;font-size:14px;font-weight:700;line-height:1.6;color:#334155;">{{ $L['ui_your_answer'] }}</p>
+                                <p style="font-family:'Noto Sans Gujarati','Nirmala UI',sans-serif;font-size:17px;font-weight:500;line-height:1.8;color:#0f172a;">{{ $row['student_answer'] ?? '—' }}</p>
                             </div>
                             <div class="rounded-lg bg-white/90 px-3 py-2">
-                                <p class="text-xs text-slate-500">{{ $L['correct_answer'] }}</p>
-                                <p class="text-slate-800">{{ $row['correct_answer'] ?? '—' }}</p>
+                                <p style="font-family:'Noto Sans Gujarati','Nirmala UI',sans-serif;font-size:14px;font-weight:700;line-height:1.6;color:#334155;">{{ $L['correct_answer'] }}</p>
+                                <p style="font-family:'Noto Sans Gujarati','Nirmala UI',sans-serif;font-size:17px;font-weight:500;line-height:1.8;color:#0f172a;">{{ $row['correct_answer'] ?? '—' }}</p>
                             </div>
                         </div>
                         @if ($comment !== '')

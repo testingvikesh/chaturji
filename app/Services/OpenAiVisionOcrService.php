@@ -37,7 +37,9 @@ class OpenAiVisionOcrService
             [
                 'type' => 'text',
                 'text' => trim(
-                    'STEP 1 — READ ONLY. Copy the handwritten answers. Do not grade and do not invent marks. '
+                    'STEP 1 — READ ONLY. Copy the ink on the page. Do not grade, do not invent marks, and do not rewrite the answer into a textbook sentence. '
+                    .'For each question, the answer is every handwritten line after Ans / Answer / જવાબ until the next Q number. '
+                    .'Keep those words as written, including spelling. If Ans has no words after it, the answer is an empty string. '
                     .\App\Support\AiPrompt::get('ocr_sheet').' '.$hintText
                 ),
             ],
@@ -161,21 +163,17 @@ class OpenAiVisionOcrService
 
         foreach (array_slice($answerHints, 0, 16) as $hint) {
             $number = (int) ($hint['number'] ?? 0);
-            $question = trim((string) ($hint['question'] ?? ''));
             if ($number < 1) {
                 continue;
             }
-            $short = $question !== ''
-                ? mb_substr(preg_replace('/\s+/u', ' ', $question) ?? $question, 0, 80)
-                : '';
-            $lines[] = $short !== '' ? "Q{$number}: {$short}" : "Q{$number}";
+            $lines[] = 'Q'.$number;
         }
 
         if ($lines === []) {
             return '';
         }
 
-        return 'Find these questions, then copy only the student Ans line under each one: '.implode('; ', $lines).'. ';
+        return 'Question numbers on this paper: '.implode(', ', $lines).'. Copy only the handwriting after each Ans. Do not write the official answer. ';
     }
 
     /**
