@@ -53,6 +53,28 @@ class AnswerSheetParser
     {
         $answers = [];
 
+        // Q10 Ans - / Q11Ans - even when the next question stays on the same line.
+        if (preg_match_all(
+            '/Q\s*(\d{1,2})\s*Ans(?:wer)?\s*[:\-–—\.]*\s*(.*?)(?=Q\s*\d{1,2}\s*Ans(?:wer)?\b|\z)/isu',
+            $text,
+            $blocks,
+            PREG_SET_ORDER
+        )) {
+            foreach ($blocks as $pair) {
+                $number = (int) $pair[1];
+                $answer = self::normalizeAnswerText((string) $pair[2]);
+                $answer = preg_replace('/Q\s*\d{1,2}\s*Ans(?:wer)?.*/isu', '', $answer) ?? $answer;
+                $answer = trim($answer);
+                if ($number > 0 && $answer !== '' && ! self::isGarbageAnswer($answer, lenient: true)) {
+                    $answers[$number] = $answer;
+                }
+            }
+        }
+
+        if (count($answers) >= 2) {
+            return $answers;
+        }
+
         // Same line: Q10 Ans - answer text
         if (preg_match_all(
             '/(?:^|\n)\s*Q\s*(\d{1,2})\s*[\.\)\:\-]*\s*(?:Ans(?:wer)?|જવાબ)\s*[:\-–—]\s*(.+?)(?=(?:\n\s*Q\s*\d{1,2}\b)|\z)/isu',

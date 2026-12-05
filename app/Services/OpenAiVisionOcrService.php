@@ -37,12 +37,11 @@ class OpenAiVisionOcrService
             [
                 'type' => 'text',
                 'text' => trim(
-                    'FIRST RULE: read each block as Q10 then Ans - the student words. '
-                    .'The number after Q is the question number. Q10 must stay 10, never 1. '
-                    .'The answer is only the handwriting after Ans / Answer / જવાબ, every line until the next Q. '
-                    .'Copy those words as written. Do not grade, do not invent marks, and do not replace them with the official answer. '
-                    .'If Ans has no words after it, the answer is an empty string. '
-                    .'transcription must keep lines like "Q10 - ..." then "Ans - ...". '
+                    'Read the photo of the handwritten sheet. Copy only the ink you can see. '
+                    .'Each answer starts at Q10 Ans -, Q11 Ans -, or Q12 Ans -. '
+                    .'Put each answer in its own block. Never place Q11 or Q12 inside the Q10 answer. '
+                    .'Do not invent words, do not complete a poem, and do not use a textbook answer. '
+                    .'transcription example: "Q10 Ans - words\nQ11 Ans - words\nQ12 Ans - words". '
                     .\App\Support\AiPrompt::get('ocr_sheet').' '.$hintText
                 ),
             ],
@@ -59,7 +58,7 @@ class OpenAiVisionOcrService
                 'type' => 'image_url',
                 'image_url' => [
                     'url' => 'data:'.$this->mimeForPath($path).';base64,'.base64_encode($bytes),
-                    'detail' => 'auto',
+                    'detail' => 'high',
                 ],
             ];
         }
@@ -70,7 +69,7 @@ class OpenAiVisionOcrService
             'messages' => [
                 ['role' => 'user', 'content' => $content],
             ],
-        ], 90);
+        ], 110);
 
         if (! $response->successful()) {
             throw new RuntimeException('OpenAI vision OCR failed: '.$response->body());
@@ -96,7 +95,7 @@ class OpenAiVisionOcrService
 
             $number = (int) ($row['number'] ?? 0);
             $question = $this->stringValue($row['question'] ?? '');
-            $answer = $this->stringValue($row['answer'] ?? '');
+            $answer = $this->cutAtNextQuestion($this->stringValue($row['answer'] ?? ''));
             $pageIndex = max(0, (int) ($row['page_index'] ?? $row['page'] ?? 0));
             $yPercent = (float) ($row['y_percent'] ?? $row['y'] ?? 50);
             $yPercent = max(5.0, min(95.0, $yPercent));
@@ -119,7 +118,7 @@ class OpenAiVisionOcrService
             }
 
             $number = (int) ($row['number'] ?? 0);
-            $answer = $this->stringValue($row['answer'] ?? '');
+            $answer = $this->cutAtNextQuestion($this->stringValue($row['answer'] ?? ''));
 
             if ($number > 0 && $answer !== '') {
                 $answers[$number] = $answers[$number] ?? $answer;
@@ -308,6 +307,13 @@ class OpenAiVisionOcrService
             'gif' => 'image/gif',
             default => 'image/png',
         };
+    }
+
+    private function cutAtNextQuestion(string $answer): string
+    {
+        $cut = preg_replace('/Q\s*\d{1,2}\s*Ans(?:wer)?.*/isu', '', $answer) ?? $answer;
+
+        return trim($cut);
     }
 
     private function stringValue(mixed $value): string

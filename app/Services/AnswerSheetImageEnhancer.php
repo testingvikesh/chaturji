@@ -34,9 +34,9 @@ class AnswerSheetImageEnhancer
 
         $width = imagesx($image);
         $height = imagesy($image);
-        $targetWidth = 1280;
+        $targetWidth = 2200;
 
-        // Downscale large photos; only mild upscale for tiny images (avoid 2x CPU cost).
+        // Keep handwriting large enough to read. Do not grayscale the photo.
         if ($width > $targetWidth) {
             $scale = $targetWidth / $width;
             $newW = $targetWidth;
@@ -45,8 +45,8 @@ class AnswerSheetImageEnhancer
             imagecopyresampled($resized, $image, 0, 0, 0, 0, $newW, $newH, $width, $height);
             imagedestroy($image);
             $image = $resized;
-        } elseif ($width > 0 && $width < 900) {
-            $scale = 1.4;
+        } elseif ($width > 0 && $width < 1100) {
+            $scale = min(2.0, 1600 / $width);
             $newW = (int) round($width * $scale);
             $newH = (int) round($height * $scale);
             $resized = imagecreatetruecolor($newW, $newH);
@@ -55,9 +55,8 @@ class AnswerSheetImageEnhancer
             $image = $resized;
         }
 
-        imagefilter($image, IMG_FILTER_GRAYSCALE);
-        imagefilter($image, IMG_FILTER_CONTRAST, -35);
-        imagefilter($image, IMG_FILTER_BRIGHTNESS, 12);
+        imagefilter($image, IMG_FILTER_CONTRAST, -12);
+        imagefilter($image, IMG_FILTER_BRIGHTNESS, 6);
 
         $output = tempnam(sys_get_temp_dir(), 'sheet_enhanced_');
 
@@ -68,7 +67,7 @@ class AnswerSheetImageEnhancer
         }
 
         $output .= '.jpg';
-        imagejpeg($image, $output, 82);
+        imagejpeg($image, $output, 92);
         imagedestroy($image);
 
         return $output;
