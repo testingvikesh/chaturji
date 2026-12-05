@@ -645,7 +645,6 @@ class AnswerSheetProcessor
             return [
                 'number' => $index + 1,
                 'question' => trim((string) ($question->question_text ?? '')),
-                'expected' => trim((string) \App\Support\ObjectiveQuestionResolver::answer($question)),
             ];
         })->all();
     }

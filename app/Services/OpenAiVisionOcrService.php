@@ -36,7 +36,10 @@ class OpenAiVisionOcrService
         $content = [
             [
                 'type' => 'text',
-                'text' => trim(\App\Support\AiPrompt::get('ocr_sheet').' '.$hintText),
+                'text' => trim(
+                    'STEP 1 — READ ONLY. Copy the handwritten answers. Do not grade and do not invent marks. '
+                    .\App\Support\AiPrompt::get('ocr_sheet').' '.$hintText
+                ),
             ],
         ];
 
@@ -51,7 +54,7 @@ class OpenAiVisionOcrService
                 'type' => 'image_url',
                 'image_url' => [
                     'url' => 'data:'.$this->mimeForPath($path).';base64,'.base64_encode($bytes),
-                    'detail' => 'low',
+                    'detail' => 'auto',
                 ],
             ];
         }
@@ -62,7 +65,7 @@ class OpenAiVisionOcrService
             'messages' => [
                 ['role' => 'user', 'content' => $content],
             ],
-        ], 60);
+        ], 90);
 
         if (! $response->successful()) {
             throw new RuntimeException('OpenAI vision OCR failed: '.$response->body());
@@ -158,21 +161,21 @@ class OpenAiVisionOcrService
 
         foreach (array_slice($answerHints, 0, 16) as $hint) {
             $number = (int) ($hint['number'] ?? 0);
-            $expected = trim((string) ($hint['expected'] ?? ''));
+            $question = trim((string) ($hint['question'] ?? ''));
             if ($number < 1) {
                 continue;
             }
-            $short = $expected !== ''
-                ? mb_substr(preg_replace('/\s+/u', ' ', $expected) ?? $expected, 0, 60)
+            $short = $question !== ''
+                ? mb_substr(preg_replace('/\s+/u', ' ', $question) ?? $question, 0, 80)
                 : '';
-            $lines[] = $short !== '' ? "Q{$number}≈{$short}" : "Q{$number}";
+            $lines[] = $short !== '' ? "Q{$number}: {$short}" : "Q{$number}";
         }
 
         if ($lines === []) {
             return '';
         }
 
-        return 'Paper question numbers to find: '.implode('; ', $lines).'. ';
+        return 'Find these questions, then copy only the student Ans line under each one: '.implode('; ', $lines).'. ';
     }
 
     /**
@@ -219,7 +222,7 @@ class OpenAiVisionOcrService
                 'type' => 'image_url',
                 'image_url' => [
                     'url' => 'data:'.$this->mimeForPath($path).';base64,'.base64_encode($bytes),
-                    'detail' => 'low',
+                    'detail' => 'auto',
                 ],
             ];
         }

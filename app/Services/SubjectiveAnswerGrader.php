@@ -288,6 +288,7 @@ class SubjectiveAnswerGrader
             : '{"score_awarded":number,"is_correct":boolean,"feedback":"...","teacher_comment":"...","missing_key_points":["..."]}';
 
         return trim(\App\Support\AiPrompt::get('grading'))
+            .' STEP 2 — CHECK. The student_answer is the completed read of the handwriting. Compare its meaning with model_answer. Award partial marks when some facts match. Use 0 only when the answer is blank or about a different topic. These scores are the marks written on the sheet.'
             .' Return JSON only: '.$shape.'.';
     }
 
