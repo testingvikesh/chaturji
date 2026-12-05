@@ -276,10 +276,14 @@ class OpenAiAnswerEvaluator
             $best = null;
             $bestScore = -1.0;
 
-            // 1) Exact question-number match (Q10 sheet → Q10 paper)
-            if ($sheetNo > 0 && isset($byNumber[$sheetNo]) && ! isset($usedPaperNumbers[$sheetNo])) {
-                $best = $byNumber[$sheetNo];
-                $bestScore = 1.0;
+            // Q10 Ans - is checked only against paper question 10.
+            if ($sheetNo > 0) {
+                if (isset($byNumber[$sheetNo]) && ! isset($usedPaperNumbers[$sheetNo])) {
+                    $best = $byNumber[$sheetNo];
+                    $bestScore = 1.0;
+                } else {
+                    continue;
+                }
             } else {
                 foreach ($subjectivePool as $paper) {
                     $paperNo = (int) $paper['number'];
@@ -293,16 +297,9 @@ class OpenAiAnswerEvaluator
                         $best = $paper;
                     }
                 }
-            }
 
-            // 2) Fallback: next unused subjective in paper order
-            if ($best === null || $bestScore < 0.18) {
-                foreach ($subjectivePool as $paper) {
-                    $paperNo = (int) $paper['number'];
-                    if (! isset($usedPaperNumbers[$paperNo])) {
-                        $best = $paper;
-                        break;
-                    }
+                if ($best === null || $bestScore < 0.18) {
+                    continue;
                 }
             }
 

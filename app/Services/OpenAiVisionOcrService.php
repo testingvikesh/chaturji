@@ -37,9 +37,12 @@ class OpenAiVisionOcrService
             [
                 'type' => 'text',
                 'text' => trim(
-                    'STEP 1 — READ ONLY. Copy the ink on the page. Do not grade, do not invent marks, and do not rewrite the answer into a textbook sentence. '
-                    .'For each question, the answer is every handwritten line after Ans / Answer / જવાબ until the next Q number. '
-                    .'Keep those words as written, including spelling. If Ans has no words after it, the answer is an empty string. '
+                    'FIRST RULE: read each block as Q10 then Ans - the student words. '
+                    .'The number after Q is the question number. Q10 must stay 10, never 1. '
+                    .'The answer is only the handwriting after Ans / Answer / જવાબ, every line until the next Q. '
+                    .'Copy those words as written. Do not grade, do not invent marks, and do not replace them with the official answer. '
+                    .'If Ans has no words after it, the answer is an empty string. '
+                    .'transcription must keep lines like "Q10 - ..." then "Ans - ...". '
                     .\App\Support\AiPrompt::get('ocr_sheet').' '.$hintText
                 ),
             ],
@@ -138,6 +141,23 @@ class OpenAiVisionOcrService
 
         if ($transcription === '' && $answers !== []) {
             $transcription = $this->buildTextFromAnswers($answers);
+        }
+
+        // Q10 Ans - on the page wins over a rewritten JSON answer.
+        foreach (AnswerSheetParser::parseRaw($transcription) as $number => $answer) {
+            $number = (int) $number;
+            $answer = trim((string) $answer);
+            if ($number < 1 || $answer === '') {
+                continue;
+            }
+            $answers[$number] = $answer;
+            $items[$number] = [
+                'number' => $number,
+                'question' => (string) ($items[$number]['question'] ?? ''),
+                'answer' => $answer,
+                'page_index' => (int) ($items[$number]['page_index'] ?? 0),
+                'y_percent' => (float) ($items[$number]['y_percent'] ?? 50),
+            ];
         }
 
         ksort($answers);

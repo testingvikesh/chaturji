@@ -53,6 +53,22 @@ class AnswerSheetParser
     {
         $answers = [];
 
+        // Same line: Q10 Ans - answer text
+        if (preg_match_all(
+            '/(?:^|\n)\s*Q\s*(\d{1,2})\s*[\.\)\:\-]*\s*(?:Ans(?:wer)?|જવાબ)\s*[:\-–—]\s*(.+?)(?=(?:\n\s*Q\s*\d{1,2}\b)|\z)/isu',
+            "\n".$text,
+            $sameLine,
+            PREG_SET_ORDER
+        )) {
+            foreach ($sameLine as $pair) {
+                $number = (int) $pair[1];
+                $answer = self::normalizeAnswerText((string) $pair[2]);
+                if ($number > 0 && $answer !== '' && ! self::isGarbageAnswer($answer, lenient: true)) {
+                    $answers[$number] = $answer;
+                }
+            }
+        }
+
         // Primary: Q{n} ... Ans - {answer} until next Q{n}
         if (preg_match_all(
             '/(?:^|\n)\s*Q\s*(\d{1,2})\s*[\.\)\:\-]?\s*[^\n]*\n\s*(?:Ans(?:wer)?|જવાબ)\s*[:\-–—]?\s*(.+?)(?=(?:\n\s*Q\s*\d{1,2}\b)|\z)/isu',
