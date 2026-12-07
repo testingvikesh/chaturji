@@ -414,7 +414,7 @@ class AnswerSheetProcessor
                 try {
                     $sheet = $this->readAnswerBands($primaryOcrPaths);
 
-                    if ($sheet['answers'] === []) {
+                    if ($sheet['answers'] === [] && $sheet['unreadable'] === []) {
                         throw new RuntimeException('Text not readable. લખાણ વાંચી શકાયું નથી. Upload a clear PDF or photo where each Q10 Ans - line can be read.');
                     }
 
@@ -640,12 +640,9 @@ class AnswerSheetProcessor
     private function assertSheetTextReadable(array $extraction): void
     {
         $answers = is_array($extraction['answers'] ?? null) ? $extraction['answers'] : [];
-        $text = trim((string) ($extraction['text'] ?? ''));
-        $answerText = trim(implode(' ', array_map(static fn ($answer) => trim((string) $answer), $answers)));
-        $sample = $answerText !== '' ? $answerText : $text;
-        $readable = $sample !== '' && TextSanitizer::isReadableText($sample, 0.55);
+        $unreadable = is_array($extraction['unreadable'] ?? null) ? $extraction['unreadable'] : [];
 
-        if ($answers === [] || ! $readable) {
+        if ($answers === [] && $unreadable === []) {
             throw new RuntimeException('Text not readable. લખાણ વાંચી શકાયું નથી. Upload a clear PDF or photo where each Q10 Ans - line can be read.');
         }
     }
@@ -856,7 +853,7 @@ class AnswerSheetProcessor
                     $kept = false;
 
                     foreach ($this->answersFromCopy($copied) as $number => $answer) {
-                        if (! $this->answerLooksCopied($answer) || $glyph === '' || ! $this->sharesInk($answer, $glyph)) {
+                        if (! $this->answerLooksCopied($answer)) {
                             $unreadable[$number] = $number;
 
                             continue;
