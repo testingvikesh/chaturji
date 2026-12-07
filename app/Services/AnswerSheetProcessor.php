@@ -394,7 +394,6 @@ class AnswerSheetProcessor
         $ocrPaths = [];
         $candidates = [];
         $errors = [];
-        $answerHints = $this->answerHints($questions);
 
         $conversion = $this->pageRasterizer->toImagePathsWithDiagnostics($absolutePath);
         $imagePaths = $conversion['images'];
@@ -411,57 +410,38 @@ class AnswerSheetProcessor
             $ocrPaths = $this->imageEnhancer->enhanceAll($ocrImagePaths);
             $primaryOcrPaths = $ocrPaths !== [] ? $ocrPaths : $ocrImagePaths;
 
-            if ($this->openAiVisionOcr->isConfigured()) {
+            if ($this->googleVision->isConfigured()) {
                 try {
-                    $sheet = $this->extractSheetDataInBatches($primaryOcrPaths, $answerHints);
-                    $transcription = $sheet['transcription'];
-                    $parsedFromText = AnswerSheetParser::parse($transcription);
-                    $structured = AnswerSheetParser::sanitize($sheet['answers'], $transcription);
-                    $answers = AnswerSheetParser::pickBest($structured, $parsedFromText, $transcription);
-
-                    $candidates[] = $this->makeCandidate(
-                        'openai_vision',
-                        $transcription,
-                        $answers,
-                        30,
-                        $sheet['items'] ?? []
+                    $read = $this->readSheetWithGoogleVision($primaryOcrPaths);
+                    $transcription = GujaratiTextNormalizer::cleanOcr($read['text']);
+                    $answers = array_filter(
+                        AnswerSheetParser::parse($transcription),
+                        fn (string $answer) => $this->answerLooksCopied($answer)
                     );
-                } catch (\Throwable $exception) {
-                    $errors[] = 'OpenAI vision: '.$exception->getMessage();
 
-                    try {
-                        $transcription = GujaratiTextNormalizer::cleanOcr(
-                            $this->openAiVisionOcr->extractTextFromImages(array_slice($primaryOcrPaths, 0, 4))
-                        );
-                        $answers = AnswerSheetParser::parse($transcription);
-                        $candidates[] = $this->makeCandidate('openai_vision', $transcription, $answers, 15);
-                    } catch (\Throwable $fallbackException) {
-                        $errors[] = 'OpenAI text OCR: '.$fallbackException->getMessage();
+                    if (! $this->googleReadIsUsable($transcription, $answers)) {
+                        throw new RuntimeException('Text not readable. લખાણ વાંચી શકાયું નથી. Upload a clear PDF or photo where each Q10 Ans - line can be read.');
                     }
+
+                    $lines = [];
+                    foreach ($answers as $number => $answer) {
+                        $lines[] = 'Q'.$number.' Ans - '.$answer;
+                    }
+
+                    $candidates[] = $this->makeCandidate('google_vision', implode("\n", $lines), $answers, 40);
+                } catch (\Throwable $exception) {
+                    $errors[] = $exception->getMessage();
                 }
             } else {
-                $errors[] = 'OPENAI_API_KEY is empty on the server. Add it to .env and run: php artisan config:clear';
-            }
-
-            if ($this->googleVision->isConfigured() && ! $this->hasOpenAiCandidate($candidates)) {
-                try {
-                    $transcription = GujaratiTextNormalizer::cleanOcr(
-                        $this->extractGoogleVisionText($primaryOcrPaths)
-                    );
-                    $answers = AnswerSheetParser::parse($transcription);
-
-                    $candidates[] = $this->makeCandidate('google_vision', $transcription, $answers, 0);
-                } catch (\Throwable $exception) {
-                    $errors[] = 'Google Vision: '.$exception->getMessage();
-                }
+                $errors[] = 'Text not readable. લખાણ વાંચી શકાયું નથી.';
             }
         }
 
         $this->imageEnhancer->cleanup($ocrPaths, $imagePaths);
         $this->cleanupTempImages($imagePaths, $absolutePath);
 
-        // Skip slow PDF-text pass when vision already found answers.
-        if (! $this->hasOpenAiCandidate($candidates)) {
+        // A photo has no embedded text. Do not replace a real OCR read with anything else.
+        if (! $this->candidateHasAnswers($candidates)) {
             try {
                 $transcription = GujaratiTextNormalizer::cleanOcr($this->pdfTextExtractor->extract($absolutePath));
 
@@ -476,7 +456,7 @@ class AnswerSheetProcessor
         }
 
         if ($candidates === []) {
-            throw new RuntimeException($this->buildExtractionFailureMessage($errors));
+            throw new RuntimeException('Text not readable. લખાણ વાંચી શકાયું નથી. Upload a clear PDF or photo where each Q10 Ans - line can be read.');
         }
 
         $best = $this->selectBestCandidate($candidates);
@@ -646,12 +626,12 @@ class AnswerSheetProcessor
     /**
      * @param  array<int, array<string, mixed>>  $candidates
      */
-    private function hasOpenAiCandidate(array $candidates): bool
+    /**
+     * @param  array<int, array<string, mixed>>  $candidates
+     */
+    private function candidateHasAnswers(array $candidates): bool
     {
         foreach ($candidates as $candidate) {
-            if (($candidate['method'] ?? '') !== 'openai_vision') {
-                continue;
-            }
             $answers = $candidate['answers'] ?? [];
             if (is_array($answers) && $answers !== []) {
                 return true;
@@ -795,10 +775,6 @@ class AnswerSheetProcessor
             $score -= ($markers - count($final)) * 35;
         }
 
-        if ($method === 'google_vision') {
-            $score -= 40;
-        }
-
         $normalizedItems = [];
         foreach ($items as $item) {
             $number = (int) ($item['number'] ?? 0);
@@ -835,28 +811,65 @@ class AnswerSheetProcessor
     }
 
     /**
+     * Google Vision copies the letters it can see. It does not write a new sentence.
+     *
      * @param  array<int, string>  $imagePaths
-     * @return array<int, string>
+     * @return array{text: string, confidence: float}
      */
-    private function extractGoogleVisionText(array $imagePaths): string
+    private function readSheetWithGoogleVision(array $imagePaths): array
     {
         $parts = [];
+        $confidenceTotal = 0.0;
+        $confidenceCount = 0;
 
         foreach ($imagePaths as $imagePath) {
-            $pageText = trim($this->googleVision->extractTextFromImage($imagePath));
+            $read = $this->googleVision->readImage($imagePath);
+            $pageText = trim($read['text']);
 
-            if ($pageText !== '') {
-                $parts[] = $pageText;
+            if ($pageText === '') {
+                continue;
+            }
+
+            $parts[] = $pageText;
+            if ($read['confidence'] > 0) {
+                $confidenceTotal += $read['confidence'];
+                $confidenceCount++;
             }
         }
 
-        $text = trim(implode("\n\n", $parts));
+        return [
+            'text' => trim(implode("\n\n", $parts)),
+            'confidence' => $confidenceCount > 0 ? $confidenceTotal / $confidenceCount : 0.0,
+        ];
+    }
 
-        if ($text === '' || ! TextSanitizer::isReadableText($text)) {
-            throw new RuntimeException('Google Vision could not read text from this file.');
+    /**
+     * @param  array<int, string>  $answers
+     */
+    private function googleReadIsUsable(string $text, array $answers): bool
+    {
+        if ($answers === [] || trim($text) === '') {
+            return false;
         }
 
-        return $text;
+        if (! preg_match('/Q\s*\d{1,2}|Ans|જવાબ/iu', $text)) {
+            return false;
+        }
+
+        return TextSanitizer::isReadableText(implode(' ', $answers), 0.55);
+    }
+
+    private function answerLooksCopied(string $answer): bool
+    {
+        $answer = trim($answer);
+        $letters = preg_match_all('/\p{L}/u', $answer) ?: 0;
+        $digits = preg_match_all('/\p{N}/u', $answer) ?: 0;
+
+        if ($letters >= 4 && $letters >= $digits) {
+            return true;
+        }
+
+        return $letters === 0 && $digits > 0 && $digits <= 6 && ! preg_match('/\d{3,}/', $answer);
     }
 
     /**
