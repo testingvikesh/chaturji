@@ -36,8 +36,8 @@
     </div>
 @elseif ($submission && $submission->status === 'failed')
     <div class="admin-card border border-red-200 bg-red-50/60 p-5 sm:p-6">
-        <p class="font-semibold text-red-700">{{ $L['ui_check_failed'] }}</p>
-        <p class="mt-1 text-sm text-red-600">{{ $submission->error_message }}</p>
+        <p class="font-semibold text-red-700">{{ str_contains((string) $submission->error_message, 'Text not readable') ? 'Text not readable' : $L['ui_check_failed'] }}</p>
+        <p class="mt-1 text-sm text-red-600" style="font-family:'Noto Sans Gujarati','Nirmala UI',sans-serif;font-size:16px;line-height:1.7;">{{ $submission->error_message }}</p>
     </div>
 @elseif ($submission && $submission->isCompleted() && $summary)
     <div class="space-y-5" lang="{{ $lang === 'gu' ? 'gu' : ($lang === 'hi' ? 'hi' : 'en') }}">

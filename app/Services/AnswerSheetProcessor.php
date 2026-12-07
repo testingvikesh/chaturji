@@ -77,10 +77,7 @@ class AnswerSheetProcessor
 
         try {
             $extraction = $this->extractSheet($absolutePath, $exam->questions);
-
-            if ($extraction['answers'] === []) {
-                throw new RuntimeException($this->buildFailureMessage($extraction['candidates'] ?? []));
-            }
+            $this->assertSheetTextReadable($extraction);
 
             $evaluation = $this->openAiAnswerEvaluator->evaluate(
                 $exam,
@@ -153,10 +150,7 @@ class AnswerSheetProcessor
 
         try {
             $extraction = $this->extractSheet($absolutePath, $homework->questions);
-
-            if ($extraction['answers'] === []) {
-                throw new RuntimeException($this->buildFailureMessage($extraction['candidates'] ?? []));
-            }
+            $this->assertSheetTextReadable($extraction);
 
             $evaluation = $this->openAiAnswerEvaluator->evaluateHomework(
                 $homework,
@@ -668,12 +662,28 @@ class AnswerSheetProcessor
     }
 
     /**
+     * @param  array{text?: string, answers?: array<int, string>, candidates?: array<int, array<string, mixed>>}  $extraction
+     */
+    private function assertSheetTextReadable(array $extraction): void
+    {
+        $answers = is_array($extraction['answers'] ?? null) ? $extraction['answers'] : [];
+        $text = trim((string) ($extraction['text'] ?? ''));
+        $answerText = trim(implode(' ', array_map(static fn ($answer) => trim((string) $answer), $answers)));
+        $sample = $answerText !== '' ? $answerText : $text;
+        $readable = $sample !== '' && TextSanitizer::isReadableText($sample, 0.55);
+
+        if ($answers === [] || ! $readable) {
+            throw new RuntimeException('Text not readable. લખાણ વાંચી શકાયું નથી. Upload a clear PDF or photo where each Q10 Ans - line can be read.');
+        }
+    }
+
+    /**
      * @param  array<int, string>  $errors
      */
     private function buildExtractionFailureMessage(array $errors): string
     {
         $lines = [
-            'Could not read the uploaded answer sheet.',
+            'Text not readable. લખાણ વાંચી શકાયું નથી.',
         ];
 
         if (! $this->openAiVisionOcr->isConfigured()) {
