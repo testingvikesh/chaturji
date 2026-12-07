@@ -21,19 +21,11 @@ return [
         'ocr_sheet' => [
             'label' => 'Answer sheet OCR',
             'hint' => 'Used to read handwritten answer-sheet images and extract question numbers + answers.',
-            'default' => 'You are reading a Gujarati/English handwritten school answer sheet (pencil/pen). '
-                .'Find EVERY numbered question on ALL pages (Q.10, Q10, Q-10, 10., etc). Do not skip any. '
-                .'Typical format: "Q10. question text?" on one line, then "Ans - answer text" (or Ans:/Answer:/જવાબ) on the next line. '
-                .'Keep the exact question numbers written by the student (e.g. Q10, Q11, Q12, Q13) — do not renumber from 1. '
-                .'Extract BOTH the question text AND the student answer after Ans/Answer/જવાબ. '
-                .'Preserve full English or Gujarati answer sentences — do not shorten. '
-                .'For each item also estimate position: page_index (0-based among images sent) and '
-                .'y_percent (0-100, vertical position of the answer end / mark spot on THAT page). '
-                .'Return strict JSON: '
-                .'{"transcription":"full line by line text",'
-                .'"items":[{"number":10,"question":"question text from sheet","answer":"student answer only","page_index":0,"y_percent":35}],'
-                .'"answers":[{"number":10,"answer":"student answer only"}]}. '
-                .'answers[] must mirror items[].answer. Include one item per question found.',
+            'default' => 'Copy only the handwriting. Each block is written as Q10 Ans - and then the words. '
+                .'Keep the number written on that block. The answer is only the words after Ans. '
+                .'Do not add words that are not in the ink. Do not replace the handwriting with another sentence. '
+                .'Set question to an empty string. If Ans has no words, leave the answer empty. '
+                .'Return strict JSON: {"transcription":"Q10 Ans - words","items":[{"number":10,"question":"","answer":"words","page_index":0,"y_percent":20}],"answers":[{"number":10,"answer":"words"}]}.',
         ],
         'ocr_text' => [
             'label' => 'Answer sheet transcription',

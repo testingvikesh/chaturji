@@ -31,23 +31,19 @@ class OpenAiVisionOcrService
             throw new RuntimeException('No images available for OCR.');
         }
 
-        $hintText = $this->buildHintText($answerHints);
+        // Question text is not sent. Sending it made the reader invent a sentence
+        // instead of copying the handwriting after Ans.
+        unset($answerHints);
 
+        $prepared = $this->prepareCopyImages($imagePaths);
         $content = [
             [
                 'type' => 'text',
-                'text' => trim(
-                    'Read the photo of the handwritten sheet. Copy only the ink you can see. '
-                    .'Each answer starts at Q10 Ans -, Q11 Ans -, or Q12 Ans -. '
-                    .'Put each answer in its own block. Never place Q11 or Q12 inside the Q10 answer. '
-                    .'Do not invent words, do not complete a poem, and do not use a textbook answer. '
-                    .'transcription example: "Q10 Ans - words\nQ11 Ans - words\nQ12 Ans - words". '
-                    .\App\Support\AiPrompt::get('ocr_sheet').' '.$hintText
-                ),
+                'text' => $this->copyPrompt(count($prepared['images'])),
             ],
         ];
 
-        foreach ($imagePaths as $path) {
+        foreach ($prepared['images'] as $path) {
             $bytes = file_get_contents($path);
 
             if ($bytes === false) {
@@ -63,13 +59,22 @@ class OpenAiVisionOcrService
             ];
         }
 
-        $response = $this->chatCompletion($key, [
-            'model' => config('services.openai.vision_model', 'gpt-5.6-luna'),
-            'response_format' => ['type' => 'json_object'],
-            'messages' => [
-                ['role' => 'user', 'content' => $content],
-            ],
-        ], 110);
+        try {
+            $response = $this->chatCompletion($key, [
+                'model' => config('services.openai.vision_model', 'gpt-5.6-luna'),
+                'temperature' => 0,
+                'response_format' => ['type' => 'json_object'],
+                'messages' => [
+                    [
+                        'role' => 'system',
+                        'content' => 'You copy handwriting. You never answer the question. You never replace the written words with a different sentence.',
+                    ],
+                    ['role' => 'user', 'content' => $content],
+                ],
+            ], 110);
+        } finally {
+            $this->cleanupPrepared($prepared['temporary']);
+        }
 
         if (! $response->successful()) {
             throw new RuntimeException('OpenAI vision OCR failed: '.$response->body());
@@ -94,7 +99,6 @@ class OpenAiVisionOcrService
             }
 
             $number = (int) ($row['number'] ?? 0);
-            $question = $this->stringValue($row['question'] ?? '');
             $answer = $this->cutAtNextQuestion($this->stringValue($row['answer'] ?? ''));
             $pageIndex = max(0, (int) ($row['page_index'] ?? $row['page'] ?? 0));
             $yPercent = (float) ($row['y_percent'] ?? $row['y'] ?? 50);
@@ -104,7 +108,7 @@ class OpenAiVisionOcrService
                 $answers[$number] = $answer;
                 $items[$number] = [
                     'number' => $number,
-                    'question' => $question,
+                    'question' => '',
                     'answer' => $answer,
                     'page_index' => $pageIndex,
                     'y_percent' => $yPercent,
@@ -152,13 +156,14 @@ class OpenAiVisionOcrService
             $answers[$number] = $answer;
             $items[$number] = [
                 'number' => $number,
-                'question' => (string) ($items[$number]['question'] ?? ''),
+                'question' => '',
                 'answer' => $answer,
                 'page_index' => (int) ($items[$number]['page_index'] ?? 0),
                 'y_percent' => (float) ($items[$number]['y_percent'] ?? 50),
             ];
         }
 
+        $this->applyBandPositions($items, $prepared['bands']);
         ksort($answers);
         ksort($items);
 
@@ -169,30 +174,113 @@ class OpenAiVisionOcrService
         ];
     }
 
-    /**
-     * @param  array<int, array{number: int, expected: string}>  $answerHints
-     */
-    private function buildHintText(array $answerHints): string
+    private function copyPrompt(int $imageCount): string
     {
-        if ($answerHints === []) {
-            return '';
-        }
+        $scope = $imageCount > 1
+            ? 'The images are separate handwriting blocks from one page, first image at the top. Copy each image on its own line. '
+            : 'Copy this page from top to bottom. ';
 
-        $lines = [];
+        return $scope
+            .'Copy only the ink. Each block is written as Q10 Ans - and then the words. Keep the number written on that block. '
+            .'The answer is only the words after Ans. Set question to an empty string. '
+            .'Do not add words that are not in the ink. Do not replace the handwriting with another sentence. '
+            .'If there are no words after Ans, leave the answer empty. '
+            .'Return JSON only: {"transcription":"Q10 Ans - words\nQ11 Ans - words","items":[{"number":10,"question":"","answer":"words","page_index":0,"y_percent":20}],"answers":[{"number":10,"answer":"words"}]}. '
+            .'page_index is the image number, starting at 0. One item per numbered block.';
+    }
 
-        foreach (array_slice($answerHints, 0, 16) as $hint) {
-            $number = (int) ($hint['number'] ?? 0);
-            if ($number < 1) {
+    /**
+     * @param  array<int, string>  $imagePaths
+     * @return array{images: list<string>, temporary: list<string>, bands: list<array{page_index: int, y_percent: float}>}
+     */
+    private function prepareCopyImages(array $imagePaths): array
+    {
+        $enhancer = new AnswerSheetImageEnhancer();
+        $images = [];
+        $temporary = [];
+        $bands = [];
+
+        foreach (array_values($imagePaths) as $pageIndex => $path) {
+            $splits = $enhancer->inkBands($path);
+            $split = count($splits) >= 2 && ($splits[0]['temporary'] ?? false) === true;
+
+            if (! $split) {
+                $images[] = $path;
+                $bands[] = ['page_index' => $pageIndex, 'y_percent' => 50.0];
+
                 continue;
             }
-            $lines[] = 'Q'.$number;
+
+            foreach ($splits as $band) {
+                $images[] = $band['path'];
+                if ($band['temporary']) {
+                    $temporary[] = $band['path'];
+                }
+                $bands[] = [
+                    'page_index' => $pageIndex,
+                    'y_percent' => (float) $band['y_percent'],
+                ];
+            }
         }
 
-        if ($lines === []) {
-            return '';
+        if ($images === []) {
+            $images = array_values($imagePaths);
+            $bands = [];
+            foreach ($images as $pageIndex => $unusedPath) {
+                $bands[] = ['page_index' => $pageIndex, 'y_percent' => 50.0];
+            }
         }
 
-        return 'Question numbers on this paper: '.implode(', ', $lines).'. Copy only the handwriting after each Ans. Do not write the official answer. ';
+        return [
+            'images' => $images,
+            'temporary' => $temporary,
+            'bands' => $bands,
+        ];
+    }
+
+    /**
+     * @param  list<string>  $paths
+     */
+    private function cleanupPrepared(array $paths): void
+    {
+        foreach ($paths as $path) {
+            if (is_string($path) && is_file($path) && str_starts_with($path, sys_get_temp_dir())) {
+                @unlink($path);
+            }
+        }
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     * @param  list<array{page_index: int, y_percent: float}>  $bands
+     */
+    private function applyBandPositions(array &$items, array $bands): void
+    {
+        if (count($bands) < 2 || $items === []) {
+            return;
+        }
+
+        $numbers = array_map('intval', array_keys($items));
+        sort($numbers);
+        $pageIndexes = [];
+
+        foreach ($numbers as $number) {
+            $pageIndexes[] = (int) ($items[$number]['page_index'] ?? 0);
+        }
+
+        $useOrder = count($numbers) === count($bands) || count(array_unique($pageIndexes)) < 2;
+
+        foreach ($numbers as $index => $number) {
+            $imageIndex = $useOrder ? $index : (int) ($items[$number]['page_index'] ?? $index);
+
+            if (! isset($bands[$imageIndex])) {
+                $imageIndex = min($index, count($bands) - 1);
+            }
+
+            $items[$number]['page_index'] = (int) $bands[$imageIndex]['page_index'];
+            $items[$number]['y_percent'] = (float) $bands[$imageIndex]['y_percent'];
+            $items[$number]['question'] = '';
+        }
     }
 
     /**
@@ -224,7 +312,7 @@ class OpenAiVisionOcrService
         $content = [
             [
                 'type' => 'text',
-                'text' => \App\Support\AiPrompt::get('ocr_text'),
+                'text' => 'Copy only the handwriting on this page. Keep each line as Q10 Ans - and then the words that are written. Do not replace those words with another sentence. Plain text only.',
             ],
         ];
 
@@ -291,8 +379,12 @@ class OpenAiVisionOcrService
         };
 
         $response = $send($body);
-        if ($response->status() === 400) {
-            unset($body['temperature'], $body['response_format']);
+        if ($response->status() === 400 && isset($body['temperature'])) {
+            unset($body['temperature']);
+            $response = $send($body);
+        }
+        if ($response->status() === 400 && isset($body['response_format'])) {
+            unset($body['response_format']);
             $response = $send($body);
         }
 
