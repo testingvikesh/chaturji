@@ -353,6 +353,60 @@ class OpenAiVisionOcrService
     }
 
     /**
+     * Copy one handwriting strip. The strip is already a single Q Ans block.
+     */
+    public function copyHandwriting(string $imagePath): string
+    {
+        $key = config('services.openai.key');
+
+        if (! filled($key)) {
+            throw new RuntimeException('OpenAI API key is not configured.');
+        }
+
+        $bytes = file_get_contents($imagePath);
+
+        if ($bytes === false || $bytes === '') {
+            throw new RuntimeException('Text not readable. લખાણ વાંચી શકાયું નથી.');
+        }
+
+        $response = $this->chatCompletion($key, [
+            'model' => config('services.openai.vision_model', 'gpt-5.6-luna'),
+            'temperature' => 0,
+            'messages' => [
+                [
+                    'role' => 'system',
+                    'content' => 'You copy handwriting. You never answer the question. You never replace the written words with a different sentence.',
+                ],
+                [
+                    'role' => 'user',
+                    'content' => [
+                        [
+                            'type' => 'text',
+                            'text' => 'This picture is one handwritten answer only. Copy it as one line in this shape: Q10 Ans - words. Keep the number written in the picture. The words after Ans are the only words you may write. If a word is unclear, copy the letters you can see. Plain text only.',
+                        ],
+                        [
+                            'type' => 'image_url',
+                            'image_url' => [
+                                'url' => 'data:'.$this->mimeForPath($imagePath).';base64,'.base64_encode($bytes),
+                                'detail' => 'high',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ], 45);
+
+        if (! $response->successful()) {
+            throw new RuntimeException('Text not readable. લખાણ વાંચી શકાયું નથી.');
+        }
+
+        $text = trim((string) data_get($response->json(), 'choices.0.message.content', ''));
+        $text = preg_replace('/^```[a-z]*\s*|\s*```$/iu', '', $text) ?? $text;
+
+        return trim($text);
+    }
+
+    /**
      * @param  array<int, string>  $answers
      */
     private function buildTextFromAnswers(array $answers): string

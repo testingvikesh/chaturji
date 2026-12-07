@@ -410,25 +410,15 @@ class AnswerSheetProcessor
             $ocrPaths = $this->imageEnhancer->enhanceAll($ocrImagePaths);
             $primaryOcrPaths = $ocrPaths !== [] ? $ocrPaths : $ocrImagePaths;
 
-            if ($this->googleVision->isConfigured()) {
+            if ($this->openAiVisionOcr->isConfigured() && $this->googleVision->isConfigured()) {
                 try {
-                    $read = $this->readSheetWithGoogleVision($primaryOcrPaths);
-                    $transcription = GujaratiTextNormalizer::cleanOcr($read['text']);
-                    $answers = array_filter(
-                        AnswerSheetParser::parse($transcription),
-                        fn (string $answer) => $this->answerLooksCopied($answer)
-                    );
+                    $sheet = $this->readAnswerBands($primaryOcrPaths);
 
-                    if (! $this->googleReadIsUsable($transcription, $answers)) {
+                    if ($sheet['answers'] === []) {
                         throw new RuntimeException('Text not readable. લખાણ વાંચી શકાયું નથી. Upload a clear PDF or photo where each Q10 Ans - line can be read.');
                     }
 
-                    $lines = [];
-                    foreach ($answers as $number => $answer) {
-                        $lines[] = 'Q'.$number.' Ans - '.$answer;
-                    }
-
-                    $candidates[] = $this->makeCandidate('google_vision', implode("\n", $lines), $answers, 40);
+                    $candidates[] = $this->makeCandidate('band_copy', $sheet['text'], $sheet['answers'], 40, $sheet['items']);
                 } catch (\Throwable $exception) {
                     $errors[] = $exception->getMessage();
                 }
@@ -786,6 +776,8 @@ class AnswerSheetProcessor
                 'number' => $number,
                 'question' => trim((string) ($item['question'] ?? '')),
                 'answer' => $answer,
+                'page_index' => $item['page_index'] ?? null,
+                'y_percent' => $item['y_percent'] ?? null,
             ];
         }
 
@@ -808,6 +800,158 @@ class AnswerSheetProcessor
             'items' => array_values($normalizedItems),
             'score' => $score,
         ];
+    }
+
+    /**
+     * Read each handwriting block on its own, then keep the line only when the
+     * copied words also appear in the glyph read of that same block.
+     *
+     * @param  array<int, string>  $imagePaths
+     * @return array{text: string, answers: array<int, string>, items: array<int, array<string, mixed>>}
+     */
+    private function readAnswerBands(array $imagePaths): array
+    {
+        $answers = [];
+        $items = [];
+        $temporary = [];
+
+        try {
+            foreach (array_values($imagePaths) as $pageIndex => $path) {
+                $bands = $this->imageEnhancer->inkBands($path);
+                $split = count($bands) >= 2 && ($bands[0]['temporary'] ?? false) === true;
+
+                if (! $split) {
+                    $bands = [['path' => $path, 'y_percent' => 50.0, 'temporary' => false]];
+                }
+
+                foreach ($bands as $band) {
+                    if (($band['temporary'] ?? false) === true) {
+                        $temporary[] = $band['path'];
+                    }
+
+                    try {
+                        $glyph = $this->googleVision->readImage($band['path'])['text'];
+                    } catch (\Throwable) {
+                        continue;
+                    }
+
+                    if (! $this->hasGujaratiInk($glyph) && ! preg_match('/Q\s*\d{1,2}\s*Ans/iu', $glyph)) {
+                        continue;
+                    }
+
+                    try {
+                        $copied = GujaratiTextNormalizer::cleanOcr($this->openAiVisionOcr->copyHandwriting($band['path']));
+                    } catch (\Throwable) {
+                        continue;
+                    }
+
+                    foreach ($this->answersFromCopy($copied) as $number => $answer) {
+                        if (! $this->answerLooksCopied($answer) || ! $this->sharesInk($answer, $glyph)) {
+                            continue;
+                        }
+
+                        $answers[$number] = $answer;
+                        $items[$number] = [
+                            'number' => $number,
+                            'question' => '',
+                            'answer' => $answer,
+                            'page_index' => $pageIndex,
+                            'y_percent' => (float) ($band['y_percent'] ?? 50),
+                        ];
+                    }
+                }
+            }
+        } finally {
+            foreach ($temporary as $path) {
+                if (is_file($path)) {
+                    @unlink($path);
+                }
+            }
+        }
+
+        ksort($answers);
+        ksort($items);
+        $lines = [];
+
+        foreach ($answers as $number => $answer) {
+            $lines[] = 'Q'.$number.' Ans - '.$answer;
+        }
+
+        return [
+            'text' => implode("\n", $lines),
+            'answers' => $answers,
+            'items' => array_values($items),
+        ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function answersFromCopy(string $copied): array
+    {
+        $parsed = [];
+
+        foreach (AnswerSheetParser::parseRaw($copied) as $number => $answer) {
+            $number = (int) $number;
+            $answer = trim((string) $answer);
+            if ($number > 0 && $answer !== '') {
+                $parsed[$number] = $answer;
+            }
+        }
+
+        if ($parsed !== []) {
+            return $parsed;
+        }
+
+        if (preg_match('/Q\s*(\d{1,2})/iu', $copied, $match) === 1) {
+            $answer = preg_replace('/^.*?Ans(?:wer)?\s*[:\-–—.]?\s*/isu', '', $copied) ?? $copied;
+            $answer = trim((string) (preg_replace('/Q\s*\d{1,2}/iu', '', $answer) ?? $answer));
+            if ($answer !== '') {
+                $parsed[(int) $match[1]] = $answer;
+            }
+        }
+
+        return $parsed;
+    }
+
+    private function hasGujaratiInk(string $text): bool
+    {
+        return mb_strlen($this->gujaratiOnly($text)) >= 4;
+    }
+
+    private function sharesInk(string $copied, string $glyphText): bool
+    {
+        $copiedWords = $this->gujaratiWords($copied);
+        $glyphWords = $this->gujaratiWords($glyphText);
+
+        if ($copiedWords === [] || $glyphWords === []) {
+            return false;
+        }
+
+        foreach ($glyphWords as $glyphWord) {
+            foreach ($copiedWords as $copiedWord) {
+                if (mb_strpos($copiedWord, $glyphWord) !== false || mb_strpos($glyphWord, $copiedWord) !== false) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function gujaratiWords(string $text): array
+    {
+        preg_match_all('/[\x{0A80}-\x{0AFF}]{4,}/u', $text, $matches);
+
+        return array_values(array_unique($matches[0] ?? []));
+    }
+
+    private function gujaratiOnly(string $text): string
+    {
+        return preg_replace('/[^\x{0A80}-\x{0AFF}]+/u', '', $text) ?? '';
     }
 
     /**
@@ -862,6 +1006,11 @@ class AnswerSheetProcessor
     private function answerLooksCopied(string $answer): bool
     {
         $answer = trim($answer);
+
+        if (preg_match('/\d{3,}/', $answer) === 1) {
+            return false;
+        }
+
         $letters = preg_match_all('/\p{L}/u', $answer) ?: 0;
         $digits = preg_match_all('/\p{N}/u', $answer) ?: 0;
 
