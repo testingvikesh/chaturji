@@ -154,6 +154,7 @@ class OpenAiAnswerEvaluator
         usort($pairs, fn (array $a, array $b) => ((int) $a['paper']['number']) <=> ((int) $b['paper']['number']));
 
         $gradeInputs = [];
+        $gradeIndexByPair = [];
         $meta = [];
         foreach ($pairs as $index => $pair) {
             $question = $pair['paper'];
@@ -165,6 +166,7 @@ class OpenAiAnswerEvaluator
             $sheetQuestion = trim((string) ($sheet['question'] ?? ''));
             $displayQuestion = $sheetQuestion !== '' ? $sheetQuestion : (string) ($question['question'] ?? '');
             $displayNumber = (int) ($question['number'] ?? $sheet['number'] ?? 0);
+            $unreadable = ! empty($sheet['unreadable']);
 
             $meta[$index] = [
                 'question' => $question,
@@ -176,9 +178,15 @@ class OpenAiAnswerEvaluator
                 'display_question' => $displayQuestion,
                 'display_number' => $displayNumber,
                 'use_subjective' => true,
+                'unreadable' => $unreadable,
             ];
 
-            $gradeInputs[$index] = [
+            if ($unreadable) {
+                continue;
+            }
+
+            $gradeIndexByPair[$index] = count($gradeInputs);
+            $gradeInputs[] = [
                 'question_text' => (string) ($question['question'] ?? $displayQuestion),
                 'correct_answer' => $correctAnswer,
                 'student_answer' => $studentAnswer,
@@ -187,10 +195,12 @@ class OpenAiAnswerEvaluator
             ];
         }
 
-        $gradedBatch = $this->subjectiveAnswerGrader->gradeMany(array_values($gradeInputs));
+        $gradedBatch = $gradeInputs === []
+            ? []
+            : $this->subjectiveAnswerGrader->gradeMany(array_values($gradeInputs));
         $gradedByPairIndex = [];
-        foreach (array_keys($meta) as $i => $pairIndex) {
-            $gradedByPairIndex[$pairIndex] = $gradedBatch[$i] ?? null;
+        foreach ($gradeIndexByPair as $pairIndex => $gradeIndex) {
+            $gradedByPairIndex[$pairIndex] = $gradedBatch[$gradeIndex] ?? null;
         }
 
         $rows = collect($meta)->map(function (array $rowMeta, int $index) use ($language, $feedbackLang, $gradedByPairIndex) {
@@ -201,6 +211,29 @@ class OpenAiAnswerEvaluator
             $displayQuestion = $rowMeta['display_question'];
             $displayNumber = $rowMeta['display_number'];
             $sheet = $rowMeta['sheet'];
+
+            if (! empty($rowMeta['unreadable'])) {
+                return [
+                    'question_number' => $displayNumber,
+                    'paper_number' => (int) $rowMeta['question']['number'],
+                    'question_text' => $displayQuestion,
+                    'paper_question_text' => (string) ($rowMeta['question']['question'] ?? ''),
+                    'question_type' => $type,
+                    'student_answer' => 'Text not readable. લખાણ વાંચી શકાયું નથી.',
+                    'correct_answer' => $correctAnswer !== '' ? $correctAnswer : '—',
+                    'is_correct' => false,
+                    'score_awarded' => 0,
+                    'max_score' => $marks,
+                    'feedback' => 'Text not readable.',
+                    'teacher_comment' => 'Text not readable. લખાણ વાંચી શકાયું નથી.',
+                    'missing_key_points' => [],
+                    'language' => $language,
+                    'feedback_language' => $feedbackLang,
+                    'unreadable' => true,
+                    'page_index' => $sheet['page_index'] ?? null,
+                    'y_percent' => $sheet['y_percent'] ?? null,
+                ];
+            }
 
             $graded = $gradedByPairIndex[$index] ?? $this->subjectiveAnswerGrader->grade(
                 $displayQuestion,
@@ -368,13 +401,17 @@ class OpenAiAnswerEvaluator
         foreach ($sheetItems as $item) {
             $number = (int) ($item['number'] ?? 0);
             $answer = trim((string) ($item['answer'] ?? ''));
-            if ($number < 1 || $answer === '') {
+            if ($number < 1) {
+                continue;
+            }
+            if ($answer === '' && empty($item['unreadable'])) {
                 continue;
             }
             $normalized[$number] = [
                 'number' => $number,
                 'question' => trim((string) ($item['question'] ?? '')),
                 'answer' => $answer,
+                'unreadable' => ! empty($item['unreadable']),
                 'page_index' => array_key_exists('page_index', $item) ? (int) $item['page_index'] : null,
                 'y_percent' => array_key_exists('y_percent', $item) ? (float) $item['y_percent'] : null,
             ];

@@ -83,7 +83,7 @@ class AnswerSheetProcessor
                 $exam,
                 $extraction['text'],
                 $extraction['answers'],
-                $extraction['items'] ?? []
+                $this->itemsWithUnreadable($extraction['items'] ?? [], $extraction['unreadable'] ?? [])
             );
 
             $correctedPath = $this->renderCorrectedSheet(
@@ -156,7 +156,7 @@ class AnswerSheetProcessor
                 $homework,
                 $extraction['text'],
                 $extraction['answers'],
-                $extraction['items'] ?? []
+                $this->itemsWithUnreadable($extraction['items'] ?? [], $extraction['unreadable'] ?? [])
             );
 
             $correctedPath = $this->renderCorrectedSheet(
@@ -418,7 +418,9 @@ class AnswerSheetProcessor
                         throw new RuntimeException('Text not readable. લખાણ વાંચી શકાયું નથી. Upload a clear PDF or photo where each Q10 Ans - line can be read.');
                     }
 
-                    $candidates[] = $this->makeCandidate('band_copy', $sheet['text'], $sheet['answers'], 40, $sheet['items']);
+                    $candidate = $this->makeCandidate('band_copy', $sheet['text'], $sheet['answers'], 40, $sheet['items']);
+                    $candidate['unreadable'] = $sheet['unreadable'];
+                    $candidates[] = $candidate;
                 } catch (\Throwable $exception) {
                     $errors[] = $exception->getMessage();
                 }
@@ -456,6 +458,7 @@ class AnswerSheetProcessor
             'text' => $best['text'],
             'answers' => $best['answers'],
             'items' => $best['items'] ?? [],
+            'unreadable' => array_values($best['unreadable'] ?? []),
             'preview_image' => $previewImage,
             'preview_images' => $previewImages,
             'candidates' => $candidates,
@@ -807,12 +810,13 @@ class AnswerSheetProcessor
      * copied words also appear in the glyph read of that same block.
      *
      * @param  array<int, string>  $imagePaths
-     * @return array{text: string, answers: array<int, string>, items: array<int, array<string, mixed>>}
+     * @return array{text: string, answers: array<int, string>, items: array<int, array<string, mixed>>, unreadable: list<int>}
      */
     private function readAnswerBands(array $imagePaths): array
     {
         $answers = [];
         $items = [];
+        $unreadable = [];
         $temporary = [];
 
         try {
@@ -829,27 +833,37 @@ class AnswerSheetProcessor
                         $temporary[] = $band['path'];
                     }
 
+                    $glyph = '';
+
                     try {
                         $glyph = $this->googleVision->readImage($band['path'])['text'];
                     } catch (\Throwable) {
+                        $glyph = '';
+                    }
+
+                    if ($glyph !== '' && ! $this->hasGujaratiInk($glyph) && ! preg_match('/Q\s*\d{1,2}\s*Ans/iu', $glyph)) {
                         continue;
                     }
 
-                    if (! $this->hasGujaratiInk($glyph) && ! preg_match('/Q\s*\d{1,2}\s*Ans/iu', $glyph)) {
-                        continue;
-                    }
+                    $copied = '';
 
                     try {
                         $copied = GujaratiTextNormalizer::cleanOcr($this->openAiVisionOcr->copyHandwriting($band['path']));
                     } catch (\Throwable) {
-                        continue;
+                        $copied = '';
                     }
 
+                    $kept = false;
+
                     foreach ($this->answersFromCopy($copied) as $number => $answer) {
-                        if (! $this->answerLooksCopied($answer) || ! $this->sharesInk($answer, $glyph)) {
+                        if (! $this->answerLooksCopied($answer) || $glyph === '' || ! $this->sharesInk($answer, $glyph)) {
+                            $unreadable[$number] = $number;
+
                             continue;
                         }
 
+                        unset($unreadable[$number]);
+                        $kept = true;
                         $answers[$number] = $answer;
                         $items[$number] = [
                             'number' => $number,
@@ -858,6 +872,15 @@ class AnswerSheetProcessor
                             'page_index' => $pageIndex,
                             'y_percent' => (float) ($band['y_percent'] ?? 50),
                         ];
+                    }
+
+                    if ($kept) {
+                        continue;
+                    }
+
+                    $number = $this->questionNumberFromBand($copied !== '' ? $copied : $glyph);
+                    if ($number > 0 && ! isset($answers[$number])) {
+                        $unreadable[$number] = $number;
                     }
                 }
             }
@@ -881,7 +904,47 @@ class AnswerSheetProcessor
             'text' => implode("\n", $lines),
             'answers' => $answers,
             'items' => array_values($items),
+            'unreadable' => array_values($unreadable),
         ];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     * @param  array<int, int|string>  $unreadable
+     * @return array<int, array<string, mixed>>
+     */
+    private function itemsWithUnreadable(array $items, array $unreadable): array
+    {
+        $seen = [];
+
+        foreach ($items as $item) {
+            $seen[(int) ($item['number'] ?? 0)] = true;
+        }
+
+        foreach ($unreadable as $number) {
+            $number = (int) $number;
+            if ($number < 1 || isset($seen[$number])) {
+                continue;
+            }
+
+            $items[] = [
+                'number' => $number,
+                'question' => '',
+                'answer' => '',
+                'unreadable' => true,
+            ];
+        }
+
+        return $items;
+    }
+
+    private function questionNumberFromBand(string $text): int
+    {
+        if (preg_match('/Q\s*(\d{1,2})/iu', $text, $match) !== 1) {
+            return 0;
+        }
+
+        return (int) $match[1];
     }
 
     /**

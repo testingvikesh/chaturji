@@ -109,12 +109,15 @@
                         $awarded = (int) ($row['score_awarded'] ?? 0);
                         $max = max(1, (int) ($row['max_score'] ?? 1));
                         $ok = $awarded > 0;
-                        $comment = \App\Support\PaperLanguage::cleanTeacherComment(
-                            (string) ($row['teacher_comment'] ?? $row['feedback'] ?? ''),
-                            $lang,
-                            $awarded,
-                            $max
-                        );
+                        $unreadable = ! empty($row['unreadable']);
+                        $comment = $unreadable
+                            ? 'Text not readable. લખાણ વાંચી શકાયું નથી.'
+                            : \App\Support\PaperLanguage::cleanTeacherComment(
+                                (string) ($row['teacher_comment'] ?? $row['feedback'] ?? ''),
+                                $lang,
+                                $awarded,
+                                $max
+                            );
                     @endphp
                     <div class="rounded-xl border px-4 py-4 {{ $ok ? 'border-brand-green-100 bg-brand-green-50/30' : 'border-red-100 bg-red-50/20' }}">
                         <div class="flex flex-wrap items-center justify-between gap-2">
