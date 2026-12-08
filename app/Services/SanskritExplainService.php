@@ -43,7 +43,7 @@ class SanskritExplainService
         $response = Http::withToken((string) config('services.openai.key'))
             ->timeout(90)
             ->post('https://api.openai.com/v1/chat/completions', [
-                'model' => config('services.openai.model', 'gpt-5.6-luna'),
+                'model' => config('services.openai.model', 'gpt-6.2-sol'),
                 'response_format' => ['type' => 'json_object'],
                 'messages' => [
                     [

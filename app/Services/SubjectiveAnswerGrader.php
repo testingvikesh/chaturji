@@ -169,7 +169,7 @@ class SubjectiveAnswerGrader
         }
 
         $response = $this->chatCompletion([
-                'model' => config('services.openai.model', 'gpt-5.6-luna'),
+                'model' => config('services.openai.model', 'gpt-6.2-sol'),
                 'response_format' => ['type' => 'json_object'],
                 'messages' => [
                     [
@@ -237,7 +237,7 @@ class SubjectiveAnswerGrader
         string $language,
     ): array {
         $response = $this->chatCompletion([
-                'model' => config('services.openai.model', 'gpt-5.6-luna'),
+                'model' => config('services.openai.model', 'gpt-6.2-sol'),
                 'response_format' => ['type' => 'json_object'],
                 'messages' => [
                     [

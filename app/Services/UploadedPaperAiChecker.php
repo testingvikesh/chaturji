@@ -132,7 +132,7 @@ class UploadedPaperAiChecker
         array_push($content, ...$paperParts, ...$sheetParts);
 
         $payload = [
-            'model' => config('services.openai.vision_model', 'gpt-5.6-luna'),
+            'model' => config('services.openai.vision_model', 'gpt-6.2-sol'),
             'response_format' => ['type' => 'json_object'],
             'messages' => [
                 ['role' => 'user', 'content' => $content],

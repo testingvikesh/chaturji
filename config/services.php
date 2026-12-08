@@ -33,8 +33,8 @@ return [
 
     'openai' => [
         'key' => env('OPENAI_API_KEY'),
-        'model' => env('OPENAI_MODEL', 'gpt-5.6-luna'),
-        'vision_model' => env('OPENAI_VISION_MODEL', 'gpt-5.6-luna'),
+        'model' => env('OPENAI_MODEL', 'gpt-6.2-sol'),
+        'vision_model' => env('OPENAI_VISION_MODEL', 'gpt-6.2-sol'),
     ],
 
     'google_vision' => [

@@ -61,7 +61,7 @@ class OpenAiVisionOcrService
 
         try {
             $response = $this->chatCompletion($key, [
-                'model' => config('services.openai.vision_model', 'gpt-5.6-luna'),
+                'model' => config('services.openai.vision_model', 'gpt-6.2-sol'),
                 'temperature' => 0,
                 'response_format' => ['type' => 'json_object'],
                 'messages' => [
@@ -333,7 +333,7 @@ class OpenAiVisionOcrService
         }
 
         $response = $this->chatCompletion($key, [
-            'model' => config('services.openai.vision_model', 'gpt-5.6-luna'),
+            'model' => config('services.openai.vision_model', 'gpt-6.2-sol'),
             'messages' => [
                 ['role' => 'user', 'content' => $content],
             ],
@@ -370,7 +370,7 @@ class OpenAiVisionOcrService
         }
 
         $response = $this->chatCompletion($key, [
-            'model' => config('services.openai.vision_model', 'gpt-5.6-luna'),
+            'model' => config('services.openai.vision_model', 'gpt-6.2-sol'),
             'temperature' => 0,
             'messages' => [
                 [
