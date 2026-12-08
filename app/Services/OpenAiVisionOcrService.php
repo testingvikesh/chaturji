@@ -382,7 +382,7 @@ class OpenAiVisionOcrService
                     'content' => [
                         [
                             'type' => 'text',
-                            'text' => 'This picture is one handwritten answer only. Copy it as one line in this shape: Q10 Ans - words. Keep the number written in the picture. The words after Ans are the only words you may write. If a word is unclear, copy the letters you can see. Plain text only.',
+                            'text' => 'Copy the handwriting in this one picture. It is a single answer, often written as Q10 Ans - and then one or more lines of words. Join those lines into one line and keep the number that is written. Output only: Q10 Ans - words. Copy the letters you can see. Do not write a meaning and do not add words. Plain text only.',
                         ],
                         [
                             'type' => 'image_url',

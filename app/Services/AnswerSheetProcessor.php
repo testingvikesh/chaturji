@@ -410,7 +410,7 @@ class AnswerSheetProcessor
             $ocrPaths = $this->imageEnhancer->enhanceAll($ocrImagePaths);
             $primaryOcrPaths = $ocrPaths !== [] ? $ocrPaths : $ocrImagePaths;
 
-            if ($this->openAiVisionOcr->isConfigured() && $this->googleVision->isConfigured()) {
+            if ($this->openAiVisionOcr->isConfigured()) {
                 try {
                     $sheet = $this->readAnswerBands($primaryOcrPaths);
 
@@ -803,8 +803,7 @@ class AnswerSheetProcessor
     }
 
     /**
-     * Read each handwriting block on its own, then keep the line only when the
-     * copied words also appear in the glyph read of that same block.
+     * Read each handwriting block on its own and keep the copied words after Ans.
      *
      * @param  array<int, string>  $imagePaths
      * @return array{text: string, answers: array<int, string>, items: array<int, array<string, mixed>>, unreadable: list<int>}
@@ -830,22 +829,10 @@ class AnswerSheetProcessor
                         $temporary[] = $band['path'];
                     }
 
-                    $glyph = '';
-
-                    try {
-                        $glyph = $this->googleVision->readImage($band['path'])['text'];
-                    } catch (\Throwable) {
-                        $glyph = '';
-                    }
-
-                    if ($glyph !== '' && ! $this->hasGujaratiInk($glyph) && ! preg_match('/Q\s*\d{1,2}\s*Ans/iu', $glyph)) {
-                        continue;
-                    }
-
                     $copied = '';
 
                     try {
-                        $copied = GujaratiTextNormalizer::cleanOcr($this->openAiVisionOcr->copyHandwriting($band['path']));
+                        $copied = trim($this->openAiVisionOcr->copyHandwriting($band['path']));
                     } catch (\Throwable) {
                         $copied = '';
                     }
@@ -875,7 +862,7 @@ class AnswerSheetProcessor
                         continue;
                     }
 
-                    $number = $this->questionNumberFromBand($copied !== '' ? $copied : $glyph);
+                    $number = $this->questionNumberFromBand($copied);
                     if ($number > 0 && ! isset($answers[$number])) {
                         $unreadable[$number] = $number;
                     }

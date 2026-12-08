@@ -180,7 +180,7 @@ class AnswerSheetImageEnhancer
             return $single;
         }
 
-        $pad = (int) round($height * 0.015);
+        $pad = (int) round($height * 0.03);
         $bands = [];
 
         foreach ($merged as $run) {
