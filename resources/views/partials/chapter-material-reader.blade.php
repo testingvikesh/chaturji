@@ -721,42 +721,74 @@
                         </article>
                     </div>
                     <div x-show="studyPanel === 'wh'">
-                        <article class="story-card">
-                            @if ($storyCard['headline'] !== '')
-                                <h3 class="story-headline">📖 {{ $storyCard['headline'] }}</h3>
-                            @endif
-                            @if ($storyCard['meta_line'] !== '')
-                                <p class="story-meta">{{ $storyCard['meta_line'] }}</p>
-                            @endif
-                            <h3 class="story-kicker">🧠 W/H Memory Table</h3>
-                            @if ($storyCard['rows'] !== [])
-                                <div class="wh-wrap">
-                                    <table class="wh-table">
-                                        <thead>
-                                            <tr>
-                                                <th>WH</th>
-                                                <th>Question</th>
-                                                <th>Answer to remember</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @foreach ($storyCard['rows'] as $row)
+                        @php
+                            $summaryWhTopics = $summaryNote['wh_topics'] ?? [];
+                            $hasSummaryWh = is_array($summaryWhTopics) && $summaryWhTopics !== [];
+                        @endphp
+                        @if ($hasSummaryWh)
+                            @foreach ($summaryWhTopics as $whTopic)
+                                <article class="story-card" style="margin-bottom:14px;">
+                                    <h3 class="story-kicker">🧠 {{ $whTopic['emoji'] ?? '📌' }} {{ $whTopic['name'] }}@if (($whTopic['page'] ?? '') !== '') <span class="story-meta">(PAGE {{ $whTopic['page'] }})</span>@endif</h3>
+                                    <div class="wh-wrap">
+                                        <table class="wh-table">
+                                            <thead>
                                                 <tr>
-                                                    <td><span class="wh-pill">{!! \App\Support\MaterialSummaryNote::rich($row['wh']) !!}</span></td>
-                                                    <td>{!! \App\Support\MaterialSummaryNote::rich($row['question']) !!}</td>
-                                                    <td>{!! \App\Support\MaterialSummaryNote::rich($row['answer']) !!}</td>
+                                                    <th>WH</th>
+                                                    <th>Question</th>
+                                                    <th>Answer to remember</th>
                                                 </tr>
-                                            @endforeach
-                                        </tbody>
-                                    </table>
-                                </div>
-                            @else
-                                <p class="text-sm text-slate-500">W/H table is not ready for this topic yet.</p>
-                            @endif
-                            @if ($storyCard['memory_line'] !== '')
-                                <p class="story-memory">📌 {!! \App\Support\MaterialSummaryNote::rich($storyCard['memory_line']) !!}</p>
-                            @endif
-                        </article>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (($whTopic['rows'] ?? []) as $row)
+                                                    <tr>
+                                                        <td><span class="wh-pill">{!! \App\Support\MaterialSummaryNote::rich($row['wh']) !!}</span></td>
+                                                        <td>{!! \App\Support\MaterialSummaryNote::rich($row['question']) !!}</td>
+                                                        <td>{!! \App\Support\MaterialSummaryNote::rich($row['answer']) !!}</td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </article>
+                            @endforeach
+                        @else
+                            <article class="story-card">
+                                @if ($storyCard['headline'] !== '')
+                                    <h3 class="story-headline">📖 {{ $storyCard['headline'] }}</h3>
+                                @endif
+                                @if ($storyCard['meta_line'] !== '')
+                                    <p class="story-meta">{{ $storyCard['meta_line'] }}</p>
+                                @endif
+                                <h3 class="story-kicker">🧠 W/H Memory Table</h3>
+                                @if ($storyCard['rows'] !== [])
+                                    <div class="wh-wrap">
+                                        <table class="wh-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>WH</th>
+                                                    <th>Question</th>
+                                                    <th>Answer to remember</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach ($storyCard['rows'] as $row)
+                                                    <tr>
+                                                        <td><span class="wh-pill">{!! \App\Support\MaterialSummaryNote::rich($row['wh']) !!}</span></td>
+                                                        <td>{!! \App\Support\MaterialSummaryNote::rich($row['question']) !!}</td>
+                                                        <td>{!! \App\Support\MaterialSummaryNote::rich($row['answer']) !!}</td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                @else
+                                    <p class="text-sm text-slate-500">W/H table is not ready yet. Generate Summary Note to create topic-wise W/H.</p>
+                                @endif
+                                @if ($storyCard['memory_line'] !== '')
+                                    <p class="story-memory">📌 {!! \App\Support\MaterialSummaryNote::rich($storyCard['memory_line']) !!}</p>
+                                @endif
+                            </article>
+                        @endif
                     </div>
                     <div x-show="studyPanel === 'mindmap'" class="study-map">
                         <div class="study-map-center">{{ $materialTopic?->displayName() ?? ($content->title ?? 'Topic') }}</div>

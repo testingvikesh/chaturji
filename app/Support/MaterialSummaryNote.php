@@ -16,6 +16,7 @@ class MaterialSummaryNote
      *     labels: array<string, string>,
      *     pages: list<array<string, mixed>>,
      *     fills: list<array<string, mixed>>,
+     *     wh_topics: list<array<string, mixed>>,
      *     close: array<string, mixed>
      * }
      */
@@ -31,11 +32,11 @@ class MaterialSummaryNote
             return $empty;
         }
 
-        $cacheKey = 'material-summary-note:v4:'.$material->id.':'.$filename;
+        $cacheKey = 'material-summary-note:v5:'.$material->id.':'.$filename;
 
         try {
             $cached = Cache::get($cacheKey);
-            if (is_array($cached) && isset($cached['pages'], $cached['fills'], $cached['close']['revision_chain'], $cached['close']['quick_revision'])) {
+            if (is_array($cached) && isset($cached['pages'], $cached['fills'], $cached['wh_topics'], $cached['close']['revision_chain'], $cached['close']['quick_revision'])) {
                 return $cached;
             }
         } catch (\Throwable $e) {
@@ -45,7 +46,7 @@ class MaterialSummaryNote
         $note = self::load($filename) ?? $empty;
 
         try {
-            Cache::put($cacheKey, $note, ($note['pages'] !== [] || $note['fills'] !== []) ? 600 : 60);
+            Cache::put($cacheKey, $note, ($note['pages'] !== [] || $note['fills'] !== [] || $note['wh_topics'] !== []) ? 600 : 60);
         } catch (\Throwable $e) {
             report($e);
         }
@@ -85,7 +86,7 @@ class MaterialSummaryNote
     }
 
     /**
-     * @return array{meta: array<string, string>, labels: array<string, string>, pages: list<array<string, mixed>>, fills: list<array<string, mixed>>, close: array<string, mixed>}
+     * @return array{meta: array<string, string>, labels: array<string, string>, pages: list<array<string, mixed>>, fills: list<array<string, mixed>>, wh_topics: list<array<string, mixed>>, close: array<string, mixed>}
      */
     private static function empty(): array
     {
@@ -94,6 +95,7 @@ class MaterialSummaryNote
             'labels' => self::labels('gu'),
             'pages' => [],
             'fills' => [],
+            'wh_topics' => [],
             'close' => [
                 'revision_chain' => [],
                 'quick_revision' => [],
@@ -174,7 +176,7 @@ class MaterialSummaryNote
 
     /**
      * @param  array<string, mixed>  $json
-     * @return array{meta: array<string, string>, labels: array<string, string>, pages: list<array<string, mixed>>, fills: list<array<string, mixed>>, close: array<string, mixed>}
+     * @return array{meta: array<string, string>, labels: array<string, string>, pages: list<array<string, mixed>>, fills: list<array<string, mixed>>, wh_topics: list<array<string, mixed>>, close: array<string, mixed>}
      */
     public static function parse(array $json): array
     {
@@ -183,6 +185,7 @@ class MaterialSummaryNote
         $labels = self::labels($language);
         $pages = [];
         $fills = [];
+        $whTopics = [];
 
         foreach ($json['pages'] ?? [] as $page) {
             if (! is_array($page)) {
@@ -199,12 +202,22 @@ class MaterialSummaryNote
                 if ($name === '' || $points === []) {
                     continue;
                 }
+                $whRows = self::whRows($topic['wh_table'] ?? []);
                 $topics[] = [
                     'emoji' => trim((string) ($topic['emoji'] ?? '📚')) ?: '📚',
                     'name' => $name,
                     'points' => $points,
                     'remember' => trim((string) ($topic['remember'] ?? '')),
+                    'wh_table' => $whRows,
                 ];
+                if ($whRows !== []) {
+                    $whTopics[] = [
+                        'page' => trim((string) ($page['page'] ?? '')),
+                        'emoji' => trim((string) ($topic['emoji'] ?? '📌')) ?: '📌',
+                        'name' => $name,
+                        'rows' => $whRows,
+                    ];
+                }
             }
 
             $fillTopics = [];
@@ -260,6 +273,34 @@ class MaterialSummaryNote
             }
         }
 
+        // Prefer root wh_topics when present (same shape).
+        foreach ($json['wh_topics'] ?? [] as $topic) {
+            if (! is_array($topic)) {
+                continue;
+            }
+            $rows = self::whRows($topic['wh_table'] ?? $topic['rows'] ?? []);
+            $name = trim((string) ($topic['name'] ?? ''));
+            if ($name === '' || $rows === []) {
+                continue;
+            }
+            $exists = false;
+            foreach ($whTopics as $existing) {
+                if (($existing['name'] ?? '') === $name && ($existing['page'] ?? '') === trim((string) ($topic['page'] ?? ''))) {
+                    $exists = true;
+                    break;
+                }
+            }
+            if ($exists) {
+                continue;
+            }
+            $whTopics[] = [
+                'page' => trim((string) ($topic['page'] ?? '')),
+                'emoji' => trim((string) ($topic['emoji'] ?? '📌')) ?: '📌',
+                'name' => $name,
+                'rows' => $rows,
+            ];
+        }
+
         $closeRaw = is_array($json['fill_close'] ?? null) ? $json['fill_close'] : [];
 
         return [
@@ -273,12 +314,43 @@ class MaterialSummaryNote
             'labels' => $labels,
             'pages' => $pages,
             'fills' => $fills,
+            'wh_topics' => $whTopics,
             'close' => [
                 'revision_chain' => self::lines($closeRaw['revision_chain'] ?? []),
                 'quick_revision' => self::lines($closeRaw['quick_revision'] ?? []),
                 'memory_trick' => trim((string) ($closeRaw['memory_trick'] ?? '')),
             ],
         ];
+    }
+
+    /**
+     * @param  mixed  $rows
+     * @return list<array{wh: string, question: string, answer: string}>
+     */
+    private static function whRows(mixed $rows): array
+    {
+        if (! is_array($rows)) {
+            return [];
+        }
+        $out = [];
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $wh = trim((string) ($row['wh_label'] ?? $row['wh'] ?? ''));
+            $question = trim((string) ($row['question'] ?? ''));
+            $answer = trim((string) ($row['answer'] ?? ''));
+            if ($wh === '' && $question === '' && $answer === '') {
+                continue;
+            }
+            $out[] = [
+                'wh' => $wh !== '' ? $wh : 'WH',
+                'question' => $question,
+                'answer' => $answer,
+            ];
+        }
+
+        return $out;
     }
 
     /**
