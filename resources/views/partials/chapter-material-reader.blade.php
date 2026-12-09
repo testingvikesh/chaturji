@@ -490,14 +490,12 @@
                 style="border-color:#0f766e;background:#ecfdf5;color:#0f766e;">
             Mindmap
         </button>
-        @if ($storyCard['rows'] !== [])
-            <button type="button"
-                    @click="openStudy('wh')"
-                    class="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border px-3 text-xs sm:text-sm font-semibold shadow-sm transition"
-                    style="border-color:#b45309;background:#fffbeb;color:#92400e;">
-                W/H
-            </button>
-        @endif
+        <button type="button"
+                @click="openStudy('wh')"
+                class="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border px-3 text-xs sm:text-sm font-semibold shadow-sm transition"
+                style="border-color:#b45309;background:#fffbeb;color:#92400e;">
+            W/H
+        </button>
         @if ($content->hasOriginalPdf())
             <button type="button"
                     @click="pdfOpen = true"
