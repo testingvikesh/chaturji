@@ -398,6 +398,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('/exam-papers/{examPaper}', [ExamPaperController::class, 'destroy'])->name('exam-papers.destroy');
 
         Route::get('/payment-students', [PaymentStudentController::class, 'index'])->name('payment-students.index');
+        Route::post('/payment-students/{enrollment}/activate', [PaymentStudentController::class, 'activate'])->name('payment-students.activate');
         Route::get('/payment-students/excel', [PaymentStudentController::class, 'excel'])->name('payment-students.excel');
         Route::get('/payment-students/pdf', [PaymentStudentController::class, 'pdf'])->name('payment-students.pdf');
 

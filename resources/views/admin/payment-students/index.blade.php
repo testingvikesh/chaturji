@@ -10,7 +10,7 @@
 
     <style>
         .student-list-wrap { max-height: calc(100vh - 280px); overflow: auto; }
-        .student-list-wrap .admin-table { min-width: 1320px; border-collapse: separate; border-spacing: 0; }
+        .student-list-wrap .admin-table { min-width: 1420px; border-collapse: separate; border-spacing: 0; }
         .student-list-wrap .admin-table thead th { position: sticky; top: 0; z-index: 2; background: rgb(26, 54, 124); white-space: nowrap; }
         .student-list-wrap .admin-table td { white-space: nowrap; vertical-align: middle; }
         .pay-pills { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
@@ -109,6 +109,7 @@
                             <th>Status</th>
                             <th>Order</th>
                             <th>Paid at</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -130,9 +131,19 @@
                                 </td>
                                 <td>{{ $student->order_id }}</td>
                                 <td>{{ optional($student->paid_at)->format('d M Y, h:i A') ?: '—' }}</td>
+                                <td>
+                                    @if ($student->status === 'success')
+                                        <span class="text-xs font-semibold text-emerald-700">Active</span>
+                                    @else
+                                        <form method="POST" action="{{ route('admin.payment-students.activate', $student) }}" onsubmit="return confirm('Activate this student login now?')">
+                                            @csrf
+                                            <button type="submit" class="text-xs font-semibold text-brand-green hover:underline">Activate</button>
+                                        </form>
+                                    @endif
+                                </td>
                             </tr>
                         @empty
-                            @include('admin.partials.empty-row', ['colspan' => 12, 'message' => 'No payment students yet', 'hint' => 'A row appears after someone submits the ₹350 join form.'])
+                            @include('admin.partials.empty-row', ['colspan' => 13, 'message' => 'No payment students yet', 'hint' => 'A row appears after someone submits the ₹350 join form.'])
                         @endforelse
                     </tbody>
                 </table>

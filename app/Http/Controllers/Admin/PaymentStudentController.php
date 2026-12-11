@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\PaidEnrollment;
 use App\Models\Standard;
+use App\Support\PaidStudentAccount;
 use App\Support\PaymentStudentExcelExporter;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -24,6 +26,27 @@ class PaymentStudentController extends Controller
             'filters' => $request->only(['search', 'standard', 'medium', 'status', 'city']),
             'summary' => $summary,
         ]);
+    }
+
+    public function activate(PaidEnrollment $enrollment): RedirectResponse
+    {
+        if ($enrollment->status === 'success' && $enrollment->user_id) {
+            return back()->with('success', $enrollment->name.' is already active.');
+        }
+
+        $user = PaidStudentAccount::open($enrollment);
+        if (! $user) {
+            return back()->with('error', 'This mobile or email belongs to another login, so '.$enrollment->name.' was not activated.');
+        }
+
+        $enrollment->forceFill([
+            'status' => 'success',
+            'user_id' => $user->id,
+            'paid_at' => $enrollment->paid_at ?: now(),
+            'gateway_message' => 'Activated by admin',
+        ])->save();
+
+        return back()->with('success', $enrollment->name.' is active. They can sign in with the mobile and password on this list.');
     }
 
     public function excel(Request $request): BinaryFileResponse
