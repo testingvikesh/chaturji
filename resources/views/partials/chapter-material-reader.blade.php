@@ -32,6 +32,10 @@
         && auth()->check()
         && (auth()->user()->role ?? null) === 'teacher';
 
+    $canManageMindmap = $material
+        && auth()->check()
+        && in_array(auth()->user()->role ?? null, ['admin', 'teacher'], true);
+
     $questionEditUrlBuilder = $canEditQuestions
         ? function ($question) use ($subject, $materialTopic, $questionEditMedium) {
             $key = (string) ($question->edit_key ?? '');
@@ -263,6 +267,7 @@
                 textbookTimer: null,
                 studyPanel: null,
                 copiedPage: '',
+                mindmapEditor: null,
                 summaryOpen: false,
                 sectionWise: !!config.sectionWise,
                 clickUrl: config.clickUrl || '',
@@ -410,9 +415,16 @@
                 closeStudy() {
                     this.studyPanel = null;
                     this.copiedPage = '';
+                    this.mindmapEditor = null;
                     if (!this.textbookOpen && !this.summaryOpen && !this.pdfOpen) {
                         document.body.classList.remove('overflow-hidden');
                     }
+                },
+                openMindmapEditor(page, url) {
+                    this.mindmapEditor = { page: String(page), url: url || '' };
+                },
+                closeMindmapEditor() {
+                    this.mindmapEditor = null;
                 },
                 copyPage(text, key) {
                     const value = String(text || '');
@@ -479,7 +491,7 @@
         };
     </script>
 @endonce
-<div class="admin-page material-reader" x-data="materialReader({{ \Illuminate\Support\Js::from(['sectionWise' => (bool) $hideDetailsUntilEye, 'clickUrl' => (string) ($clickTrackUrl ?? ''), 'topicPage' => (int) ($topicPageNumber ?: 0)]) }})" @keydown.escape.window="closeTextbook(); closeStudy()" @textbook-ready.window="onTextbookLoaded()">
+<div class="admin-page material-reader" x-data="materialReader({{ \Illuminate\Support\Js::from(['sectionWise' => (bool) $hideDetailsUntilEye, 'clickUrl' => (string) ($clickTrackUrl ?? ''), 'topicPage' => (int) ($topicPageNumber ?: 0)]) }})" @keydown.escape.window="mindmapEditor ? closeMindmapEditor() : (closeTextbook(), closeStudy())" @textbook-ready.window="onTextbookLoaded()">
     @if ($hasSummaryLinks)
         <button type="button"
                 @click="summaryOpen = true"
@@ -562,10 +574,19 @@
             .study-trick { margin: 0 0 12px; padding: 12px; border-radius: 14px; background: #fff7ed; border: 1px dashed #fdba74; font-weight: 700; line-height: 1.5; }
             .study-page-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
             .study-page-top .study-kicker { margin-bottom: 0; flex: 1; }
-            .study-copy { display: flex; justify-content: flex-end; margin: 0; flex-shrink: 0; }
+            .study-copy { display: flex; justify-content: flex-end; gap: 8px; margin: 0; flex-shrink: 0; }
             .study-copy button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #e4d7b8; background: #fff; color: #1a367c; border-radius: 999px; padding: 7px 12px; font-weight: 800; font-size: 12px; cursor: pointer; }
             .study-copy button.is-copied { background: #1a367c; color: #fff; border-color: #1a367c; }
+            .study-copy .study-mindmap-btn { border-color: #0f766e; color: #0f766e; }
             .study-copy svg { width: 15px; height: 15px; }
+            .mindmap-editor { z-index: 460; }
+            .mindmap-editor-panel { width: min(560px, 100%); background: #fffdf8; border-radius: 22px; border: 1px solid #e7d7b0; box-shadow: 0 28px 70px rgba(11, 24, 56, 0.35); overflow: hidden; }
+            .mindmap-editor-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+            .mindmap-editor-body img { width: 100%; max-height: 360px; object-fit: contain; border-radius: 14px; border: 1px solid #e4d7b8; background: #fff; }
+            .mindmap-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+            .mindmap-shot { width: 100%; margin: 0 0 16px; }
+            .mindmap-shot img { width: 100%; border-radius: 16px; border: 1px solid #e4d7b8; background: #fff; }
+            .mindmap-shot figcaption { margin-top: 6px; font-size: 12px; font-weight: 800; color: #1a367c; }
             .study-note-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
             .study-note-actions button, .study-answer-btn { background: #0b2a5b; color: #fff; border: 0; border-radius: 999px; padding: 7px 14px; font-weight: 800; cursor: pointer; }
             .study-answer-btn { background: #1d4ed8; margin-top: 8px; }
@@ -607,6 +628,9 @@
                                 @php
                                     $pageCopy = \App\Support\MaterialSummaryNote::pageText($summaryNote['meta'], $summaryNoteLabels, $page);
                                     $pageKey = (string) ($page['page'] !== '' ? $page['page'] : $loop->iteration);
+                                    $mindmapUrl = ($material && \App\Support\MindmapImage::page($pageKey) !== '')
+                                        ? \App\Support\MindmapImage::url($material, $pageKey)
+                                        : null;
                                 @endphp
                                 <div class="study-page-top">
                                     <div class="study-kicker">
@@ -624,6 +648,14 @@
                                             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
                                             <span x-text="copiedPage === @js($pageKey) ? 'Copied' : 'Copy'"></span>
                                         </button>
+                                        @if ($canManageMindmap && \App\Support\MindmapImage::page($pageKey) !== '')
+                                            <button type="button"
+                                                    class="study-mindmap-btn"
+                                                    @click="openMindmapEditor(@js($pageKey), @js($mindmapUrl ?? ''))">
+                                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                                <span>Mindmap</span>
+                                            </button>
+                                        @endif
                                     </div>
                                 </div>
                                 @if ($page['unclear'] !== '' && $page['topics'] === [])
@@ -843,6 +875,25 @@
                         @endif
                     </div>
                     <div x-show="studyPanel === 'mindmap'" class="study-map">
+                        @php
+                            $mindmapShots = [];
+                            if ($material) {
+                                foreach ($summaryNote['pages'] as $shotPage) {
+                                    $shotKey = (string) ($shotPage['page'] ?? '');
+                                    $shotUrl = \App\Support\MindmapImage::url($material, $shotKey);
+                                    if ($shotUrl) {
+                                        $mindmapShots[] = ['page' => $shotKey, 'url' => $shotUrl];
+                                    }
+                                }
+                            }
+                        @endphp
+                        @foreach ($mindmapShots as $shot)
+                            <figure class="mindmap-shot">
+                                <img src="{{ $shot['url'] }}" alt="Mindmap page {{ $shot['page'] }}">
+                                <figcaption>PAGE NO. {{ $shot['page'] }}</figcaption>
+                            </figure>
+                        @endforeach
+                        @if ($mindmapShots === [])
                         <div class="study-map-center">{{ $materialTopic?->displayName() ?? ($content->title ?? 'Topic') }}</div>
                         @if ($summaryLinks->isNotEmpty())
                             <div class="study-map-stem"></div>
@@ -859,11 +910,40 @@
                                 <p class="text-sm text-slate-500">No mindmap for this topic yet.</p>
                             @endforelse
                         </div>
+                        @endif
                     </div>
                 </div>
             </div>
         </div>
     </template>
+
+    @if ($canManageMindmap)
+        <template x-teleport="body">
+            <div x-show="mindmapEditor" x-cloak class="study-modal mindmap-editor" style="display: none;" @click.self="closeMindmapEditor()">
+                <div class="mindmap-editor-panel" @click.stop>
+                    <div class="study-modal-head">
+                        <p class="text-sm font-bold text-slate-900" x-text="mindmapEditor ? ('Mindmap · PAGE NO. ' + mindmapEditor.page) : 'Mindmap'"></p>
+                        <button type="button" @click="closeMindmapEditor()" class="study-close">Close</button>
+                    </div>
+                    <div class="mindmap-editor-body">
+                        <img x-show="mindmapEditor && mindmapEditor.url" :src="mindmapEditor ? mindmapEditor.url : ''" alt="Mindmap image">
+                        <p x-show="mindmapEditor && !mindmapEditor.url" class="text-sm text-slate-500">No mindmap image for this page yet.</p>
+                        <form method="POST" action="{{ route('mindmap-images.store', $material) }}" enctype="multipart/form-data" class="mindmap-editor-actions">
+                            @csrf
+                            <input type="hidden" name="page" :value="mindmapEditor ? mindmapEditor.page : ''">
+                            <input type="file" name="image" accept="image/jpeg,image/png,image/webp" class="text-sm" required>
+                            <button type="submit" class="study-close">Save image</button>
+                        </form>
+                        <form x-show="mindmapEditor && mindmapEditor.url" method="POST" :action="mindmapEditor ? '{{ url('/materials/'.$material->id.'/mindmap-images') }}/' + mindmapEditor.page : ''" onsubmit="return confirm('Delete this mindmap image?')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="text-sm font-bold text-red-600">Delete image</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </template>
+    @endif
 
     @if ($topicPageImage && $material)
         @php

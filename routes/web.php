@@ -30,6 +30,7 @@ use App\Http\Controllers\Principal\StudentController as PrincipalStudentControll
 use App\Http\Controllers\Principal\ExamController as PrincipalExamController;
 use App\Http\Controllers\Admin\TopicController;
 use App\Http\Controllers\ChapterOriginalPdfController;
+use App\Http\Controllers\MindmapImageController;
 use App\Http\Controllers\MaterialPdfController;
 use App\Http\Controllers\Front\AuthController;
 use App\Http\Controllers\Front\JoinController;
@@ -177,6 +178,14 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/materials/{material}/textbook-page/{page}', [MaterialPdfController::class, 'page'])
         ->where('page', '[A-Za-z0-9._-]+')
         ->name('materials.textbook-page');
+    Route::get('/materials/{material}/mindmap-images/{page}', [MindmapImageController::class, 'show'])
+        ->where('page', '[A-Za-z0-9._-]+')
+        ->name('mindmap-images.show');
+    Route::post('/materials/{material}/mindmap-images', [MindmapImageController::class, 'store'])
+        ->name('mindmap-images.store');
+    Route::delete('/materials/{material}/mindmap-images/{page}', [MindmapImageController::class, 'destroy'])
+        ->where('page', '[A-Za-z0-9._-]+')
+        ->name('mindmap-images.destroy');
     Route::post('/sanskrit-explain', SanskritExplainController::class)->name('sanskrit-explain');
 });
 
