@@ -726,7 +726,7 @@
                         @if ($hasSummaryWh)
                             @foreach ($summaryWhTopics as $whTopic)
                                 <article class="story-card" style="margin-bottom:14px;">
-                                    <h3 class="story-kicker">🧠 {{ $whTopic['emoji'] ?? '📌' }} {{ $whTopic['name'] }}@if (($whTopic['page'] ?? '') !== '') <span class="story-meta">(PAGE {{ $whTopic['page'] }})</span>@endif</h3>
+                                    <h3 class="story-kicker">🧠 {{ $whTopic['emoji'] ?? '📌' }} {{ $whTopic['name'] }}</h3>
                                     <div class="wh-wrap">
                                         <table class="wh-table">
                                             <thead>

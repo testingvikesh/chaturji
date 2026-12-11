@@ -32,7 +32,7 @@ class MaterialSummaryNote
             return $empty;
         }
 
-        $cacheKey = 'material-summary-note:v5:'.$material->id.':'.$filename;
+        $cacheKey = 'material-summary-note:v6:'.$material->id.':'.$filename;
 
         try {
             $cached = Cache::get($cacheKey);
