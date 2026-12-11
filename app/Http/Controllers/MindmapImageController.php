@@ -44,6 +44,6 @@ class MindmapImageController extends Controller
     private function canManage(): void
     {
         $role = auth()->user()->role ?? null;
-        abort_unless(in_array($role, ['admin', 'teacher'], true), 403);
+        abort_unless($role === 'teacher', 403);
     }
 }

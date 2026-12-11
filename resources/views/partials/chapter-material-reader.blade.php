@@ -32,9 +32,8 @@
         && auth()->check()
         && (auth()->user()->role ?? null) === 'teacher';
 
-    $canManageMindmap = $material
-        && auth()->check()
-        && in_array(auth()->user()->role ?? null, ['admin', 'teacher'], true);
+    $isTeacher = auth()->check() && (auth()->user()->role ?? null) === 'teacher';
+    $canManageMindmap = $isTeacher && $material;
 
     $questionEditUrlBuilder = $canEditQuestions
         ? function ($question) use ($subject, $materialTopic, $questionEditMedium) {
@@ -640,6 +639,7 @@
                                             <span>PAGE NO. {{ $page['page'] }}</span>
                                         @endif
                                     </div>
+                                    @if ($isTeacher)
                                     <div class="study-copy">
                                         <button type="button"
                                                 @click="copyPage(@js($pageCopy), @js($pageKey))"
@@ -657,6 +657,7 @@
                                             </button>
                                         @endif
                                     </div>
+                                    @endif
                                 </div>
                                 @if ($page['unclear'] !== '' && $page['topics'] === [])
                                     <p>{{ $page['unclear'] }}</p>
