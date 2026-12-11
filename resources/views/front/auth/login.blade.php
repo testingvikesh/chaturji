@@ -1,10 +1,60 @@
 @php
     $siteName = config('app.name', 'Gses Chaturji');
+    $tagline = 'Gujarat School of Excellence System';
     $roleLabel = $role === 'teacher' ? 'Teacher' : ucfirst($role);
 @endphp
 
 <x-auth-direct-layout :title="$roleLabel . ' Login'">
-    <div class="login-direct">
+    <div class="login-direct"
+         x-data="{
+            slide: 0,
+            fading: false,
+            timer: null,
+            slides: [
+                {
+                    image: '{{ asset('images/brand/slide1.png') }}',
+                    title: 'Blessings for bright learners',
+                    text: 'Start every study day with focus, joy, and wisdom.'
+                },
+                {
+                    image: '{{ asset('images/brand/slide2.png') }}',
+                    title: 'Learn smart with Chaturji',
+                    text: 'Homework, exams, and progress — all in one place.'
+                }
+            ],
+            get current() {
+                return this.slides[this.slide] || this.slides[0];
+            },
+            init() { this.start(); },
+            start() {
+                clearInterval(this.timer);
+                this.timer = setInterval(() => this.next(), 5000);
+            },
+            next() { this.go((this.slide + 1) % this.slides.length); },
+            go(index) {
+                if (index === this.slide || this.fading) return;
+                this.fading = true;
+                clearInterval(this.timer);
+                setTimeout(() => {
+                    this.slide = index;
+                    this.fading = false;
+                    this.start();
+                }, 350);
+            }
+         }">
+        <aside class="login-direct-side">
+            <div class="login-direct-side-glow" aria-hidden="true"></div>
+            <div class="login-direct-side-pattern" aria-hidden="true"></div>
+            <div class="login-direct-side-top">
+                <img src="{{ asset('images/brand/logo.png') }}" alt="{{ $siteName }}" class="login-direct-logo">
+                <div>
+                    <p class="login-direct-brand">{{ $siteName }}</p>
+                    <p class="login-direct-tagline">{{ $tagline }}</p>
+                </div>
+            </div>
+            @include('front.auth.partials.login-phone-slider')
+            <p class="login-direct-motto">विद्या ददाति विनयम्</p>
+        </aside>
         <section class="login-direct-form-wrap">
             <div class="login-direct-form-card">
                 <div class="login-mobile-brand">
