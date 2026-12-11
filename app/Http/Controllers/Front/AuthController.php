@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Front;
 
 use App\Http\Controllers\Controller;
+use App\Models\PaidEnrollment;
 use App\Models\Standard;
 use App\Models\User;
 use App\Services\AuthActivityService;
+use App\Support\PaidStudentAccount;
 use App\Support\TeacherOtpService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -138,6 +140,11 @@ class AuthController extends Controller
 
         $authenticated = $user && Hash::check($validated['password'], $user->password);
 
+        if (! $authenticated && $role === 'student') {
+            $user = $this->studentFromPaidEnrollment($login, $validated['password']) ?? $user;
+            $authenticated = $user && Hash::check($validated['password'], $user->password);
+        }
+
         if (! $authenticated && $role === 'teacher' && $user) {
             $authenticated = TeacherOtpService::matches($user, $validated['password']);
         }
@@ -268,5 +275,36 @@ class AuthController extends Controller
         }
 
         return $fallback;
+    }
+
+    private function studentFromPaidEnrollment(string $login, string $password): ?User
+    {
+        $login = trim($login);
+        $digits = preg_replace('/\D+/', '', $login) ?? '';
+        if (str_starts_with($digits, '91') && strlen($digits) === 12) {
+            $digits = substr($digits, 2);
+        }
+
+        $enrollments = PaidEnrollment::query()
+            ->where(function ($query) use ($login, $digits) {
+                $query->where('email', $login);
+                if ($digits !== '') {
+                    $query->orWhere('mobile', $digits);
+                }
+            })
+            ->latest('id')
+            ->limit(8)
+            ->get();
+
+        foreach ($enrollments as $enrollment) {
+            $stored = $enrollment->visiblePassword();
+            if ($stored === '' || strlen($stored) !== strlen($password) || ! hash_equals($stored, $password)) {
+                continue;
+            }
+
+            return PaidStudentAccount::open($enrollment)?->fresh();
+        }
+
+        return null;
     }
 }

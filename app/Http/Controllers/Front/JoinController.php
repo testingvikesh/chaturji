@@ -12,6 +12,7 @@ use App\Support\ActivityLogger;
 use App\Support\Ccavenue;
 use App\Support\JoinQr;
 use App\Support\MailConfig;
+use App\Support\PaidStudentAccount;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -112,6 +113,8 @@ class JoinController extends Controller
             'status' => 'pending',
             'login_password' => $this->password(),
         ]);
+
+        PaidStudentAccount::open($enrollment);
 
         $returnUrl = $this->publicUrl('/join/ccavenue/response');
         $encRequest = Ccavenue::encryptFields([
@@ -323,10 +326,7 @@ class JoinController extends Controller
 
     private function studentAccount(PaidEnrollment $row): User
     {
-        $user = User::query()->where('mobile', $row->mobile)->first()
-            ?? User::query()->where('email', $row->email)->first();
-
-        $attributes = [
+        return PaidStudentAccount::open($row) ?? User::query()->create([
             'name' => $row->name,
             'email' => $row->email,
             'mobile' => $row->mobile,
@@ -336,16 +336,7 @@ class JoinController extends Controller
             'role' => 'student',
             'is_approved' => true,
             'password' => (string) $row->login_password,
-        ];
-
-        if ($user) {
-            $user->fill($attributes);
-            $user->save();
-
-            return $user;
-        }
-
-        return User::query()->create($attributes);
+        ]);
     }
 
     /**
