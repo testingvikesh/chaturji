@@ -42,7 +42,20 @@ class Standard extends Model
 
     public function scopeOrderedByNumber($query)
     {
-        return $query->orderByRaw("CAST(SUBSTRING_INDEX(COALESCE(slug, name), '-', -1) AS UNSIGNED)");
+        return $query->orderByRaw(self::classNumberOrderSql("CONCAT(name, ' ', slug)"))
+            ->orderBy('medium')
+            ->orderBy('name');
+    }
+
+    /** Class number 1 then 2 … 12, so Standard 10 stays after Standard 9. */
+    public static function classNumberOrderSql(string $column): string
+    {
+        $whens = [];
+        for ($number = 12; $number >= 1; $number--) {
+            $whens[] = "WHEN {$column} REGEXP '(^|[^0-9]){$number}([^0-9]|\$)' THEN {$number}";
+        }
+
+        return 'CASE '.implode(' ', $whens).' ELSE 999 END';
     }
 
     public function principals(): BelongsToMany

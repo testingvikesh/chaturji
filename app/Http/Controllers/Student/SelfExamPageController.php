@@ -81,6 +81,45 @@ class SelfExamPageController extends BaseStudentController
         ]);
     }
 
+    public function examPapers(): View
+    {
+        $user = auth()->user();
+        $papers = collect();
+
+        try {
+            $papers = Exam::query()
+                ->where('status', 'published')
+                ->where(function ($query) {
+                    $query->where('is_self_exam', 0)->orWhereNull('is_self_exam');
+                })
+                ->when($user->standard, fn ($query) => $query->where('standard', $user->standard))
+                ->with(['subject:id,name', 'teacher:id,name'])
+                ->withCount('questions')
+                ->latest()
+                ->get();
+        } catch (\Throwable $e) {
+            report($e);
+
+            try {
+                $papers = Exam::query()
+                    ->where('status', 'published')
+                    ->when($user->standard, fn ($query) => $query->where('standard', $user->standard))
+                    ->with(['subject:id,name', 'teacher:id,name'])
+                    ->withCount('questions')
+                    ->latest()
+                    ->get();
+            } catch (\Throwable $inner) {
+                report($inner);
+            }
+        }
+
+        return view('student.exam-papers.index', [
+            'user' => $user,
+            'standardName' => $this->standardName($user->standard),
+            'papers' => $papers,
+        ]);
+    }
+
     private function selfExamColumnsExist(): bool
     {
         try {

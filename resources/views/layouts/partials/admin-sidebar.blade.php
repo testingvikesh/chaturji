@@ -31,6 +31,10 @@
             <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5z"/></svg>
             Students
         </a>
+        <a href="{{ route('admin.payment-students.index') }}" class="{{ request()->routeIs('admin.payment-students.*') ? 'admin-sidebar-link-active' : 'admin-sidebar-link-inactive' }}">
+            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a5 5 0 00-10 0v2M5 9h14l-1 11H6L5 9z"/></svg>
+            Payment students
+        </a>
         <a href="{{ route('admin.teachers.index') }}" class="{{ request()->routeIs('admin.teachers.*') ? 'admin-sidebar-link-active' : 'admin-sidebar-link-inactive' }}">
             <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
             Teachers
@@ -114,6 +118,7 @@
             <a href="{{ route('admin.materials.index') }}" class="px-2 py-1 rounded-lg bg-white/10 whitespace-nowrap">Materials</a>
             <a href="{{ route('admin.dashboard.syllabus') }}" class="px-2 py-1 rounded-lg bg-white/10 whitespace-nowrap">Syllabus</a>
             <a href="{{ route('admin.students.index') }}" class="px-2 py-1 rounded-lg bg-white/10 whitespace-nowrap">Students</a>
+            <a href="{{ route('admin.payment-students.index') }}" class="px-2 py-1 rounded-lg bg-white/10 whitespace-nowrap">Payments</a>
             <a href="{{ route('admin.teachers.index') }}" class="px-2 py-1 rounded-lg bg-white/10 whitespace-nowrap">Teachers</a>
             <a href="{{ route('admin.principals.index') }}" class="px-2 py-1 rounded-lg bg-white/10 whitespace-nowrap">Principals</a>
             <a href="{{ route('admin.timetable.index') }}" class="px-2 py-1 rounded-lg bg-white/10 whitespace-nowrap">Timetable</a>

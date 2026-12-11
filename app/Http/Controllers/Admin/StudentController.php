@@ -31,7 +31,7 @@ class StudentController extends Controller
 
         return view('admin.students.index', [
             'students' => $this->filteredStudents($request)
-                ->orderBy('standard')
+                ->orderByRaw(Standard::classNumberOrderSql('users.standard'))
                 ->orderBy('medium')
                 ->orderBy('name')
                 ->paginate(100)
@@ -199,7 +199,7 @@ class StudentController extends Controller
         CommerceStandardSetup::ensure();
 
         return view('admin.students.upload', [
-            'standards' => Standard::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'slug', 'medium']),
+            'standards' => Standard::query()->where('is_active', true)->orderedByNumber()->get(['id', 'name', 'slug', 'medium']),
             'mediums' => Standard::MEDIUMS,
             'defaultPassword' => 'Student@123',
         ]);
@@ -534,9 +534,7 @@ class StudentController extends Controller
     private function standardChoices()
     {
         return Standard::query()
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->orderBy('id')
+            ->orderedByNumber()
             ->get(['id', 'name', 'slug']);
     }
 

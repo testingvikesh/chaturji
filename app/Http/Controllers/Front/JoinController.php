@@ -355,8 +355,7 @@ class JoinController extends Controller
     {
         return Standard::query()
             ->where('is_active', true)
-            ->orderBy('sort_order')
-            ->orderBy('name')
+            ->orderedByNumber()
             ->get(['slug', 'name', 'medium'])
             ->map(function (Standard $standard) {
                 $medium = Material::normalizeMedium($standard->medium);

@@ -254,7 +254,7 @@ class AuthController extends Controller
     {
         $standards = Standard::query()
             ->where('is_active', true)
-            ->orderBy('sort_order')
+            ->orderedByNumber()
             ->pluck('name', 'slug')
             ->all();
 
