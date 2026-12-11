@@ -26,6 +26,20 @@
         </x-admin.partials.page-header>
     </x-slot>
 
+    <style>
+        .student-list-wrap { max-height: calc(100vh - 240px); overflow: auto; }
+        .student-list-wrap .admin-table { min-width: 1080px; border-collapse: separate; border-spacing: 0; }
+        .student-list-wrap .admin-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: rgb(26, 54, 124);
+            white-space: nowrap;
+        }
+        .student-list-wrap .admin-table td { white-space: nowrap; vertical-align: middle; }
+        .student-list-wrap .student-name-cell { white-space: normal; min-width: 200px; }
+        .student-list-meta { padding: 10px 20px; font-size: 13px; color: #64748b; border-top: 1px solid #e2e8f0; }
+    </style>
     <div class="admin-page" x-data="{ selected: [], all: false,
         toggleAll() {
             this.all = !this.all;
@@ -108,21 +122,29 @@
             <div class="admin-card-header">
                 <div>
                     <h3 class="font-bold text-slate-900">All Students</h3>
-                    <p class="text-xs text-slate-500 mt-0.5">{{ $students->total() }} total registered</p>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        @if ($students->total() > 0)
+                            Showing {{ $students->firstItem() }}–{{ $students->lastItem() }} of {{ $students->total() }}, grouped by standard
+                        @else
+                            0 students
+                        @endif
+                    </p>
                 </div>
             </div>
-            <div class="admin-table-wrap">
+            <div class="admin-table-wrap student-list-wrap">
                 <table class="admin-table">
                     <thead>
                         <tr>
                             <th class="w-10">
                                 <input type="checkbox" class="rounded border-slate-300 text-brand-green" @click="toggleAll()" :checked="all">
                             </th>
+                            <th>#</th>
                             <th>Student</th>
                             <th>Mobile</th>
                             <th>Email</th>
                             <th>Standard</th>
                             <th>Medium</th>
+                            <th>City</th>
                             <th>Status</th>
                             <th class="text-right">Actions</th>
                         </tr>
@@ -138,7 +160,8 @@
                                            :disabled="!{{ $student->email ? 'true' : 'false' }}"
                                            title="{{ $student->email ? 'Select to send mail' : 'No email — cannot send mail' }}">
                                 </td>
-                                <td>
+                                <td>{{ $students->firstItem() + $loop->index }}</td>
+                                <td class="student-name-cell">
                                     <div class="admin-user-cell">
                                         <span class="admin-avatar">{{ strtoupper(substr($student->name, 0, 2)) }}</span>
                                         <div>
@@ -151,6 +174,7 @@
                                 <td>{{ $student->email ?: '—' }}</td>
                                 <td><span class="admin-badge-green">{{ optional($standards->firstWhere('slug', $student->standard))->name ?? $student->standardLabel() }}</span></td>
                                 <td><span class="admin-badge-gold capitalize">{{ $student->medium }}</span></td>
+                                <td>{{ $student->city ?: '—' }}</td>
                                 <td>
                                     @include('admin.partials.status-badge', [
                                         'user' => $student,
@@ -174,14 +198,19 @@
                                 </td>
                             </tr>
                         @empty
-                            @include('admin.partials.empty-row', ['colspan' => 8, 'message' => 'No students found', 'hint' => 'Upload students or wait for website registrations.'])
+                            @include('admin.partials.empty-row', ['colspan' => 10, 'message' => 'No students found', 'hint' => 'Upload students or wait for website registrations.'])
                         @endforelse
                     </tbody>
                 </table>
             </div>
-            @if ($students->hasPages())
-                <div class="admin-pagination">{{ $students->links() }}</div>
-            @endif
+            <div class="student-list-meta">
+                @if ($students->total() > 0)
+                    {{ $students->firstItem() }}–{{ $students->lastItem() }} of {{ $students->total() }} students
+                @endif
+                @if ($students->hasPages())
+                    <div class="admin-pagination">{{ $students->links() }}</div>
+                @endif
+            </div>
         </div>
     </div>
 </x-app-layout>

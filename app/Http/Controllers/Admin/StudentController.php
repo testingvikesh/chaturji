@@ -30,7 +30,12 @@ class StudentController extends Controller
         CommerceStandardSetup::ensure();
 
         return view('admin.students.index', [
-            'students' => $this->filteredStudents($request)->latest()->paginate(500)->withQueryString(),
+            'students' => $this->filteredStudents($request)
+                ->orderBy('standard')
+                ->orderBy('medium')
+                ->orderBy('name')
+                ->paginate(100)
+                ->withQueryString(),
             'standards' => $this->standardChoices(),
             'filters' => $request->only(['search', 'standard', 'medium', 'status']),
             'pendingCount' => User::students()->pending()->count(),
