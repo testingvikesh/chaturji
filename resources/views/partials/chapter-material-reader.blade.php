@@ -262,6 +262,7 @@
                 textbookLoading: false,
                 textbookTimer: null,
                 studyPanel: null,
+                copiedPage: '',
                 summaryOpen: false,
                 sectionWise: !!config.sectionWise,
                 clickUrl: config.clickUrl || '',
@@ -408,8 +409,40 @@
                 },
                 closeStudy() {
                     this.studyPanel = null;
+                    this.copiedPage = '';
                     if (!this.textbookOpen && !this.summaryOpen && !this.pdfOpen) {
                         document.body.classList.remove('overflow-hidden');
+                    }
+                },
+                copyPage(text, key) {
+                    const value = String(text || '');
+                    if (!value) {
+                        return;
+                    }
+                    const mark = () => {
+                        this.copiedPage = String(key);
+                        setTimeout(() => {
+                            if (this.copiedPage === String(key)) {
+                                this.copiedPage = '';
+                            }
+                        }, 1600);
+                    };
+                    const fallback = () => {
+                        const area = document.createElement('textarea');
+                        area.value = value;
+                        area.setAttribute('readonly', '');
+                        area.style.position = 'fixed';
+                        area.style.left = '-9999px';
+                        document.body.appendChild(area);
+                        area.select();
+                        try { document.execCommand('copy'); } catch (e) {}
+                        document.body.removeChild(area);
+                        mark();
+                    };
+                    if (navigator.clipboard && window.isSecureContext) {
+                        navigator.clipboard.writeText(value).then(mark).catch(fallback);
+                    } else {
+                        fallback();
                     }
                 },
                 goToSummaryPoint(anchor) {
@@ -527,6 +560,10 @@
             .study-chips span, .study-flow { display: inline-block; background: #fff4cc; border-radius: 12px; padding: 7px 10px; font-weight: 700; }
             .study-flow { display: block; margin: 0 0 8px; text-align: center; }
             .study-trick { margin: 0 0 12px; padding: 12px; border-radius: 14px; background: #fff7ed; border: 1px dashed #fdba74; font-weight: 700; line-height: 1.5; }
+            .study-copy { display: flex; justify-content: flex-end; margin: 12px 0 8px; }
+            .study-copy button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #e4d7b8; background: #fff; color: #1a367c; border-radius: 999px; padding: 7px 12px; font-weight: 800; font-size: 12px; cursor: pointer; }
+            .study-copy button.is-copied { background: #1a367c; color: #fff; border-color: #1a367c; }
+            .study-copy svg { width: 15px; height: 15px; }
             .study-note-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
             .study-note-actions button, .study-answer-btn { background: #0b2a5b; color: #fff; border: 0; border-radius: 999px; padding: 7px 14px; font-weight: 800; cursor: pointer; }
             .study-answer-btn { background: #1d4ed8; margin-top: 8px; }
@@ -608,6 +645,19 @@
                                         <p>{!! \App\Support\MaterialSummaryNote::rich($page['trick_note']) !!}</p>
                                     @endif
                                 @endif
+                                @php
+                                    $pageCopy = \App\Support\MaterialSummaryNote::pageText($summaryNote['meta'], $summaryNoteLabels, $page);
+                                    $pageKey = (string) ($page['page'] !== '' ? $page['page'] : $loop->iteration);
+                                @endphp
+                                <div class="study-copy">
+                                    <button type="button"
+                                            @click="copyPage(@js($pageCopy), @js($pageKey))"
+                                            :class="copiedPage === @js($pageKey) && 'is-copied'"
+                                            :aria-label="copiedPage === @js($pageKey) ? 'Copied' : 'Copy page summary'">
+                                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                        <span x-text="copiedPage === @js($pageKey) ? 'Copied' : 'Copy'"></span>
+                                    </button>
+                                </div>
                             </article>
                         @empty
                             <p class="text-sm text-slate-500">Summary note is not ready for this chapter yet.</p>

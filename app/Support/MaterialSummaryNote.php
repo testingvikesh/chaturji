@@ -86,6 +86,119 @@ class MaterialSummaryNote
     }
 
     /**
+     * Plain text of one summary page, for the page copy button.
+     *
+     * @param  array<string, string>  $meta
+     * @param  array<string, string>  $labels
+     * @param  array<string, mixed>  $page
+     */
+    public static function pageText(array $meta, array $labels, array $page): string
+    {
+        $lines = [];
+        $standard = trim((string) ($meta['standard'] ?? ''));
+        $subject = trim((string) ($meta['subject'] ?? ''));
+        if ($standard !== '' || $subject !== '') {
+            $lines[] = trim('STD–'.$standard.' '.$subject);
+        }
+        $chapterNo = trim((string) ($meta['chapter_no'] ?? ''));
+        $chapterName = trim((string) ($meta['chapter_name'] ?? ''));
+        if ($chapterNo !== '' || $chapterName !== '') {
+            $lines[] = trim('Chapter '.$chapterNo.': '.$chapterName);
+        }
+        $pageNo = trim((string) ($page['page'] ?? ''));
+        if ($pageNo !== '') {
+            $lines[] = 'PAGE NO. '.$pageNo;
+        }
+
+        $unclear = self::plain((string) ($page['unclear'] ?? ''));
+        $topics = is_array($page['topics'] ?? null) ? $page['topics'] : [];
+        if ($unclear !== '' && $topics === []) {
+            $lines[] = '';
+            $lines[] = $unclear;
+        }
+
+        foreach ($topics as $index => $topic) {
+            if (! is_array($topic)) {
+                continue;
+            }
+            $lines[] = '';
+            $emoji = trim((string) ($topic['emoji'] ?? ''));
+            $name = self::plain((string) ($topic['name'] ?? ''));
+            $lines[] = trim($emoji.' Topic '.($index + 1).' – '.$name);
+            $lines[] = (string) ($labels['main'] ?? 'Main points');
+            foreach ($topic['points'] ?? [] as $point) {
+                $text = self::plain((string) $point);
+                if ($text !== '') {
+                    $lines[] = '• '.$text;
+                }
+            }
+            $remember = self::plain((string) ($topic['remember'] ?? ''));
+            if ($remember !== '') {
+                $lines[] = (string) ($labels['remember'] ?? 'Remember').': '.$remember;
+            }
+        }
+
+        $exam = self::plainLines($page['exam_words'] ?? []);
+        if ($exam !== []) {
+            $lines[] = '';
+            $lines[] = (string) ($labels['exam'] ?? 'Exam words');
+            foreach ($exam as $word) {
+                $lines[] = '• '.$word;
+            }
+        }
+
+        $glance = self::plainLines($page['glance'] ?? []);
+        if ($glance !== []) {
+            $lines[] = '';
+            $lines[] = (string) ($labels['glance'] ?? 'Glance');
+            foreach ($glance as $step) {
+                $lines[] = $step;
+            }
+        }
+
+        $trick = self::plain((string) ($page['memory_trick'] ?? ''));
+        if ($trick !== '') {
+            $lines[] = '';
+            $lines[] = (string) ($labels['trick'] ?? 'Memory trick');
+            $lines[] = $trick;
+            $note = self::plain((string) ($page['trick_note'] ?? ''));
+            if ($note !== '') {
+                $lines[] = $note;
+            }
+        }
+
+        return trim(implode("\n", $lines));
+    }
+
+    private static function plain(string $value): string
+    {
+        $value = preg_replace('/\*\*(.+?)\*\*/u', '$1', $value) ?? $value;
+
+        return trim($value);
+    }
+
+    /**
+     * @param  mixed  $lines
+     * @return list<string>
+     */
+    private static function plainLines(mixed $lines): array
+    {
+        if (! is_array($lines)) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($lines as $line) {
+            $text = self::plain((string) $line);
+            if ($text !== '') {
+                $out[] = $text;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * @return array{meta: array<string, string>, labels: array<string, string>, pages: list<array<string, mixed>>, fills: list<array<string, mixed>>, wh_topics: list<array<string, mixed>>, close: array<string, mixed>}
      */
     private static function empty(): array
