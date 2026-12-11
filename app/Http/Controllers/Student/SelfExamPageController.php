@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Student;
 
 use App\Models\Exam;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -12,9 +13,13 @@ use Illuminate\View\View;
  */
 class SelfExamPageController extends BaseStudentController
 {
-    public function index(): View
+    public function index(): View|RedirectResponse
     {
         $user = auth()->user();
+
+        if ($user->isPaidStudent()) {
+            return redirect()->route('student.exam-papers.index');
+        }
         $selfExams = collect();
         $teacherExams = collect();
         $selfExamDbReady = false;
@@ -81,9 +86,14 @@ class SelfExamPageController extends BaseStudentController
         ]);
     }
 
-    public function examPapers(): View
+    public function examPapers(): View|RedirectResponse
     {
         $user = auth()->user();
+
+        if (! $user->isPaidStudent()) {
+            return redirect()->route('student.exams.index');
+        }
+
         $papers = collect();
 
         try {

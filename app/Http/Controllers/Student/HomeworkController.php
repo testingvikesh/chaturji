@@ -20,9 +20,13 @@ use Illuminate\View\View;
 
 class HomeworkController extends BaseStudentController
 {
-    public function index(): View
+    public function index(): View|RedirectResponse
     {
         $user = auth()->user();
+
+        if ($user->isPaidStudent()) {
+            return redirect()->route('student.exam-papers.index');
+        }
         $selfHomeworks = collect();
         $teacherHomeworks = collect();
         $selfHomeworkDbReady = false;
@@ -88,9 +92,14 @@ class HomeworkController extends BaseStudentController
         ]);
     }
 
-    public function create(): View
+    public function create(): View|RedirectResponse
     {
         $user = auth()->user();
+
+        if ($user->isPaidStudent()) {
+            return redirect()->route('student.exam-papers.index');
+        }
+
         $standard = $this->resolveStandard($user->standard);
         $subjects = MaterialPaperBank::subjectsForStudent($standard, $user->medium);
 

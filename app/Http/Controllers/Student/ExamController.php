@@ -27,9 +27,13 @@ class ExamController extends BaseStudentController
         return app(SelfExamPageController::class)->index();
     }
 
-    public function create(): View
+    public function create(): View|RedirectResponse
     {
         $user = auth()->user();
+
+        if ($user->isPaidStudent()) {
+            return redirect()->route('student.exam-papers.index');
+        }
         $standard = $this->resolveStandard($user->standard);
         $subjects = MaterialPaperBank::subjectsForStudent($standard, $user->medium);
 

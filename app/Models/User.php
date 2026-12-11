@@ -172,4 +172,18 @@ class User extends Authenticatable
 
         return str_replace('_', ' ', ucwords(str_replace('_', ' ', $this->standard), '_'));
     }
+
+    public function paidEnrollments(): HasMany
+    {
+        return $this->hasMany(PaidEnrollment::class);
+    }
+
+    public function isPaidStudent(): bool
+    {
+        try {
+            return $this->paidEnrollments()->where('status', 'success')->exists();
+        } catch (\Throwable) {
+            return false;
+        }
+    }
 }
