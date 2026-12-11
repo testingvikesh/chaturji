@@ -13,16 +13,10 @@
     <style>
         [x-cloak] { display: none !important; }
         body.auth-direct-body { font-family: 'Outfit', ui-sans-serif, system-ui, sans-serif; }
-        .login-mobile-brand { display: none; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem; }
         .login-direct-side { display: none !important; }
-        @media (min-width: 1024px) and (min-device-width: 1024px) {
-            .login-direct-side { display: flex !important; }
-        }
-        @media (max-width: 1023px), (max-device-width: 1023px) {
-            .login-direct { display: block !important; }
-            .login-direct-side { display: none !important; }
-            .login-mobile-brand { display: flex !important; }
-        }
+        .login-mobile-brand { display: flex !important; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem; }
+        .login-direct { display: block !important; height: auto !important; }
+        .login-direct-form-wrap { position: static !important; max-height: none !important; overflow: visible !important; min-height: 100vh; }
         .join-pay-card { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; text-decoration: none; color: inherit; }
         .join-pay-card img { width: 84px; height: 84px; border-radius: 10px; background: #fff; flex: 0 0 auto; }
         .join-pay-card strong { display: block; color: #1a367c; font-size: 14px; }
