@@ -66,27 +66,7 @@
                 </div>
             </div>
 
-            <div class="login-direct-slider">
-                <div class="login-direct-slides">
-                    <div class="login-direct-slide" :class="fading && 'is-fading'">
-                        <div class="login-direct-slide-art">
-                            <img :src="current.image" :alt="current.title" class="login-direct-slide-img">
-                        </div>
-                        <h2 class="login-direct-slide-title" x-text="current.title"></h2>
-                        <p class="login-direct-slide-text" x-text="current.text"></p>
-                    </div>
-                </div>
-
-                <div class="login-direct-dots">
-                    <template x-for="(item, index) in slides" :key="'dot-' + index">
-                        <button type="button"
-                                class="login-direct-dot"
-                                :class="slide === index && 'is-active'"
-                                @click="go(index)"
-                                :aria-label="'Go to slide ' + (index + 1)"></button>
-                    </template>
-                </div>
-            </div>
+            @include('front.auth.partials.login-phone-slider')
 
             <p class="login-direct-motto">विद्या ददाति विनयम्</p>
         </aside>
