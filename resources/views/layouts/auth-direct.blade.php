@@ -14,7 +14,11 @@
         [x-cloak] { display: none !important; }
         body.auth-direct-body { font-family: 'Outfit', ui-sans-serif, system-ui, sans-serif; }
         .login-mobile-brand { display: none; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem; }
-        @media (max-width: 1023px) {
+        .login-direct-side { display: none !important; }
+        @media (min-width: 1024px) and (min-device-width: 1024px) {
+            .login-direct-side { display: flex !important; }
+        }
+        @media (max-width: 1023px), (max-device-width: 1023px) {
             .login-direct { display: block !important; }
             .login-direct-side { display: none !important; }
             .login-mobile-brand { display: flex !important; }
