@@ -65,6 +65,10 @@
             <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
             Paper Generate
         </a>
+        <a href="{{ route('admin.exam-papers.index') }}" class="{{ request()->routeIs('admin.exam-papers.*') ? 'admin-sidebar-link-active' : 'admin-sidebar-link-inactive' }}">
+            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+            Exam Papers
+        </a>
 
         <p class="admin-sidebar-section">Reports</p>
         <a href="{{ route('admin.reports.index') }}" class="{{ \App\Support\AdminReportCatalog::isReportsSidebarActive() ? 'admin-sidebar-link-active' : 'admin-sidebar-link-inactive' }}">
@@ -125,6 +129,7 @@
             <a href="{{ route('admin.reports.index') }}" class="px-2 py-1 rounded-lg bg-white/10 whitespace-nowrap">Reports</a>
             <a href="{{ route('admin.standards.index') }}" class="px-2 py-1 rounded-lg bg-white/10 whitespace-nowrap">Standards</a>
             <a href="{{ route('admin.subjects.manage') }}" class="px-2 py-1 rounded-lg bg-white/10 whitespace-nowrap">Subjects</a>
+            <a href="{{ route('admin.exam-papers.index') }}" class="px-2 py-1 rounded-lg bg-white/10 whitespace-nowrap">Exam Papers</a>
             <a href="{{ route('admin.prompts.index') }}" class="px-2 py-1 rounded-lg bg-white/10 whitespace-nowrap">Prompts</a>
             <a href="{{ route('admin.settings.edit') }}" class="px-2 py-1 rounded-lg bg-white/10 whitespace-nowrap">Settings</a>
         </div>

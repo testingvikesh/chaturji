@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\StandardController;
 use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Admin\PaymentStudentController;
+use App\Http\Controllers\Admin\ExamPaperController;
 use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\MaterialBrowserController;
 use App\Http\Controllers\Admin\SchoolPeriodController;
@@ -194,6 +195,7 @@ Route::middleware(['auth', 'student'])->prefix('student')->name('student.')->gro
     Route::put('/change-password', [StudentProfileController::class, 'updatePassword'])->name('password.update');
 
     Route::get('/exam-papers', [StudentSelfExamPageController::class, 'examPapers'])->name('exam-papers.index');
+    Route::get('/exam-papers/{examPaper}/file', [StudentSelfExamPageController::class, 'examPaperFile'])->name('exam-papers.file');
     Route::get('/exams', [StudentSelfExamPageController::class, 'index'])->name('exams.index');
     Route::get('/exams/create', [StudentExamController::class, 'create'])->name('exams.create');
     Route::post('/exams', [StudentExamController::class, 'store'])->name('exams.store');
@@ -380,6 +382,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/settings', [SettingController::class, 'edit'])->name('settings.edit');
         Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
         Route::post('/settings/test-mail', [SettingController::class, 'sendTestMail'])->name('settings.test-mail');
+
+        Route::get('/exam-papers', [ExamPaperController::class, 'index'])->name('exam-papers.index');
+        Route::post('/exam-papers', [ExamPaperController::class, 'store'])->name('exam-papers.store');
+        Route::get('/exam-papers/{examPaper}/file', [ExamPaperController::class, 'file'])->name('exam-papers.file');
+        Route::delete('/exam-papers/{examPaper}', [ExamPaperController::class, 'destroy'])->name('exam-papers.destroy');
 
         Route::get('/payment-students', [PaymentStudentController::class, 'index'])->name('payment-students.index');
         Route::get('/payment-students/excel', [PaymentStudentController::class, 'excel'])->name('payment-students.excel');

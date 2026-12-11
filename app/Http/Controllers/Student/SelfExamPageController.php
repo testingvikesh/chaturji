@@ -3,9 +3,13 @@
 namespace App\Http\Controllers\Student;
 
 use App\Models\Exam;
+use App\Models\ExamPaperUpload;
+use App\Models\Material;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Isolated list page for Self Exam — keeps /student/exams opening even if
@@ -95,32 +99,22 @@ class SelfExamPageController extends BaseStudentController
         }
 
         $papers = collect();
+        $medium = Material::normalizeMedium($user->medium);
 
         try {
-            $papers = Exam::query()
-                ->where('status', 'published')
-                ->where(function ($query) {
-                    $query->where('is_self_exam', 0)->orWhereNull('is_self_exam');
+            $papers = ExamPaperUpload::query()
+                ->whereHas('standard', function ($query) use ($user, $medium) {
+                    $query->where('slug', $user->standard);
+                    if ($medium) {
+                        $query->where('medium', $medium);
+                    }
                 })
-                ->when($user->standard, fn ($query) => $query->where('standard', $user->standard))
-                ->with(['subject:id,name', 'teacher:id,name'])
-                ->withCount('questions')
+                ->with('standard:id,name,medium')
+                ->orderBy('subject_name')
                 ->latest()
                 ->get();
         } catch (\Throwable $e) {
             report($e);
-
-            try {
-                $papers = Exam::query()
-                    ->where('status', 'published')
-                    ->when($user->standard, fn ($query) => $query->where('standard', $user->standard))
-                    ->with(['subject:id,name', 'teacher:id,name'])
-                    ->withCount('questions')
-                    ->latest()
-                    ->get();
-            } catch (\Throwable $inner) {
-                report($inner);
-            }
         }
 
         return view('student.exam-papers.index', [
@@ -128,6 +122,25 @@ class SelfExamPageController extends BaseStudentController
             'standardName' => $this->standardName($user->standard),
             'papers' => $papers,
         ]);
+    }
+
+    public function examPaperFile(ExamPaperUpload $examPaper): StreamedResponse
+    {
+        $user = auth()->user();
+        abort_unless($user->isPaidStudent(), 403);
+
+        $standard = $examPaper->standard;
+        $medium = Material::normalizeMedium($user->medium);
+        abort_unless(
+            $standard
+            && $standard->slug === (string) $user->standard
+            && $medium
+            && $standard->medium === $medium
+            && Storage::disk('local')->exists($examPaper->paper_path),
+            404
+        );
+
+        return Storage::disk('local')->response($examPaper->paper_path, $examPaper->paper_name ?: 'exam-paper.pdf');
     }
 
     private function selfExamColumnsExist(): bool
