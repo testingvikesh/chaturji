@@ -79,15 +79,16 @@ class PaymentStudentExcelExporter
             ['A', 'No', $styleIndex['Header']],
             ['B', 'Student', $styleIndex['Header']],
             ['C', 'Mobile', $styleIndex['Header']],
-            ['D', 'Email', $styleIndex['Header']],
-            ['E', 'Standard', $styleIndex['Header']],
-            ['F', 'Medium', $styleIndex['Header']],
-            ['G', 'City', $styleIndex['Header']],
-            ['H', 'Amount', $styleIndex['Header']],
-            ['I', 'Status', $styleIndex['Header']],
-            ['J', 'Order', $styleIndex['Header']],
-            ['K', 'Paid at', $styleIndex['Header']],
-            ['L', 'Tracking', $styleIndex['Header']],
+            ['D', 'Password', $styleIndex['Header']],
+            ['E', 'Email', $styleIndex['Header']],
+            ['F', 'Standard', $styleIndex['Header']],
+            ['G', 'Medium', $styleIndex['Header']],
+            ['H', 'City', $styleIndex['Header']],
+            ['I', 'Amount', $styleIndex['Header']],
+            ['J', 'Status', $styleIndex['Header']],
+            ['K', 'Order', $styleIndex['Header']],
+            ['L', 'Paid at', $styleIndex['Header']],
+            ['M', 'Tracking', $styleIndex['Header']],
         ]);
 
         $line = 4;
@@ -100,22 +101,23 @@ class PaymentStudentExcelExporter
                 ['A', (string) $index, $styleIndex[$band]],
                 ['B', $student->name, $styleIndex[$index % 2 === 0 ? 'NameAlt' : 'Name']],
                 ['C', (string) $student->mobile, $styleIndex[$band]],
-                ['D', (string) $student->email, $styleIndex['Email']],
-                ['E', $standards[$standardKey] ?? $student->standardName(), $styleIndex[self::standardStyle($standardKey)]],
-                ['F', ucfirst($medium !== '' ? $medium : '—'), $styleIndex[$medium === 'english' ? 'English' : ($medium === 'gujarati' ? 'Gujarati' : $band)]],
-                ['G', (string) ($student->city ?: '—'), $styleIndex[$band]],
-                ['H', '₹'.number_format((float) $student->amount, 2), $styleIndex['Amount']],
-                ['I', ucfirst((string) $student->status), $styleIndex[self::statusStyle((string) $student->status)]],
-                ['J', (string) $student->order_id, $styleIndex[$band]],
-                ['K', optional($student->paid_at)->format('d M Y, h:i A') ?? '—', $styleIndex[$band]],
-                ['L', (string) ($student->tracking_id ?: '—'), $styleIndex[$band]],
+                ['D', $student->visiblePassword() ?: '—', $styleIndex[$band]],
+                ['E', (string) $student->email, $styleIndex['Email']],
+                ['F', $standards[$standardKey] ?? $student->standardName(), $styleIndex[self::standardStyle($standardKey)]],
+                ['G', ucfirst($medium !== '' ? $medium : '—'), $styleIndex[$medium === 'english' ? 'English' : ($medium === 'gujarati' ? 'Gujarati' : $band)]],
+                ['H', (string) ($student->city ?: '—'), $styleIndex[$band]],
+                ['I', '₹'.number_format((float) $student->amount, 2), $styleIndex['Amount']],
+                ['J', ucfirst((string) $student->status), $styleIndex[self::statusStyle((string) $student->status)]],
+                ['K', (string) $student->order_id, $styleIndex[$band]],
+                ['L', optional($student->paid_at)->format('d M Y, h:i A') ?? '—', $styleIndex[$band]],
+                ['M', (string) ($student->tracking_id ?: '—'), $styleIndex[$band]],
             ]);
             $line++;
             $index++;
         }
 
         $lastRow = max(3, $line - 1);
-        $lastCol = 'L';
+        $lastCol = 'M';
 
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -125,15 +127,16 @@ class PaymentStudentExcelExporter
             .'<col min="1" max="1" width="6" customWidth="1"/>'
             .'<col min="2" max="2" width="28" customWidth="1"/>'
             .'<col min="3" max="3" width="16" customWidth="1"/>'
-            .'<col min="4" max="4" width="32" customWidth="1"/>'
-            .'<col min="5" max="5" width="22" customWidth="1"/>'
-            .'<col min="6" max="6" width="14" customWidth="1"/>'
-            .'<col min="7" max="7" width="16" customWidth="1"/>'
-            .'<col min="8" max="8" width="12" customWidth="1"/>'
-            .'<col min="9" max="9" width="14" customWidth="1"/>'
-            .'<col min="10" max="10" width="22" customWidth="1"/>'
+            .'<col min="4" max="4" width="14" customWidth="1"/>'
+            .'<col min="5" max="5" width="32" customWidth="1"/>'
+            .'<col min="6" max="6" width="22" customWidth="1"/>'
+            .'<col min="7" max="7" width="14" customWidth="1"/>'
+            .'<col min="8" max="8" width="16" customWidth="1"/>'
+            .'<col min="9" max="9" width="12" customWidth="1"/>'
+            .'<col min="10" max="10" width="14" customWidth="1"/>'
             .'<col min="11" max="11" width="20" customWidth="1"/>'
-            .'<col min="12" max="12" width="18" customWidth="1"/>'
+            .'<col min="12" max="12" width="20" customWidth="1"/>'
+            .'<col min="13" max="13" width="18" customWidth="1"/>'
             .'</cols>'
             .'<sheetData>'.$rows.'</sheetData>'
             .'<autoFilter ref="A3:'.$lastCol.$lastRow.'"/>'

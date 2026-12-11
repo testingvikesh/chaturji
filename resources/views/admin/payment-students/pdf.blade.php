@@ -52,6 +52,7 @@
                     <th>No</th>
                     <th>Student</th>
                     <th>Mobile</th>
+                    <th>Password</th>
                     <th>Email</th>
                     <th>Standard</th>
                     <th>Medium</th>
@@ -68,6 +69,7 @@
                         <td>{{ $loop->iteration }}</td>
                         <td>{{ $student->name }}</td>
                         <td>{{ $student->mobile }}</td>
+                        <td>{{ $student->visiblePassword() ?: '—' }}</td>
                         <td>{{ $student->email }}</td>
                         <td>{{ $standards[$student->standard] ?? $student->standardName() }}</td>
                         <td>{{ ucfirst($student->medium) }}</td>
@@ -82,7 +84,7 @@
                         <td>{{ optional($student->paid_at)->format('d M Y, h:i A') ?: '—' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="11">No payment students for this filter.</td></tr>
+                    <tr><td colspan="12">No payment students for this filter.</td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -48,6 +48,17 @@ class PaidEnrollment extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function visiblePassword(): string
+    {
+        try {
+            $password = $this->login_password;
+        } catch (\Throwable) {
+            return '';
+        }
+
+        return is_string($password) && $password !== '' ? $password : '';
+    }
+
     public function standardName(): string
     {
         $name = Standard::query()->where('slug', $this->standard)->value('name');
