@@ -27,6 +27,7 @@ class User extends Authenticatable
         'mobile',
         'medium',
         'standard',
+        'city',
         'role',
         'is_approved',
         'password',

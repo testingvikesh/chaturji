@@ -30,6 +30,7 @@ use App\Http\Controllers\Admin\TopicController;
 use App\Http\Controllers\ChapterOriginalPdfController;
 use App\Http\Controllers\MaterialPdfController;
 use App\Http\Controllers\Front\AuthController;
+use App\Http\Controllers\Front\JoinController;
 use App\Http\Controllers\Front\ForgotPasswordController;
 use App\Http\Controllers\Front\ResetPasswordController;
 use App\Http\Controllers\Front\PwaController;
@@ -103,6 +104,12 @@ Route::redirect('/contact-us', '/')->name('contact');
 Route::post('/contact-us', fn () => redirect()->route('home'))->name('contact.store');
 
 Route::get('/cron/teacher-otp/{token}', TeacherOtpCronController::class)->name('cron.teacher-otp');
+
+Route::get('/join', [JoinController::class, 'create'])->name('join.create');
+Route::post('/join', [JoinController::class, 'store'])->name('join.store');
+Route::get('/join/qr.svg', [JoinController::class, 'qr'])->name('join.qr');
+Route::match(['get', 'post'], '/join/ccavenue/response', [JoinController::class, 'response'])->name('join.response');
+Route::get('/join/ready/{enrollment}', [JoinController::class, 'ready'])->middleware('signed')->name('join.ready');
 
 Route::get('/install', [PwaController::class, 'install'])->name('pwa.install');
 Route::get('/manifest.webmanifest', [PwaController::class, 'manifest'])->name('pwa.manifest');

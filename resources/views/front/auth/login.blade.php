@@ -66,7 +66,7 @@
 
         <section class="login-direct-form-wrap">
             <div class="login-direct-form-card">
-                <div class="lg:hidden flex items-center gap-3 mb-6">
+                <div class="login-mobile-brand">
                     <img src="{{ asset('images/brand/logo.png') }}" alt="{{ $siteName }}" class="h-14 w-14 object-contain">
                     <div>
                         <p class="font-bold text-brand-green text-lg leading-tight">{{ $siteName }}</p>

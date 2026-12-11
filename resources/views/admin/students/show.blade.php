@@ -14,6 +14,7 @@
                 <div><dt class="text-slate-500">Email</dt><dd class="font-medium">{{ $student->email ?: '-' }}</dd></div>
                 <div><dt class="text-slate-500">Standard</dt><dd class="font-medium">{{ $student->standardLabel() }}</dd></div>
                 <div><dt class="text-slate-500">Medium</dt><dd class="font-medium capitalize">{{ $student->medium }}</dd></div>
+                <div><dt class="text-slate-500">City</dt><dd class="font-medium">{{ $student->city ?: '-' }}</dd></div>
                 <div><dt class="text-slate-500">Status</dt>
                     <dd class="font-medium mt-1">
                         @include('admin.partials.status-badge', [

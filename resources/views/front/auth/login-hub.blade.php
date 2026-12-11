@@ -74,7 +74,7 @@
         {{-- Right: login form --}}
         <section class="login-direct-form-wrap">
             <div class="login-direct-form-card">
-                <div class="lg:hidden flex items-center gap-3 mb-6">
+                <div class="login-mobile-brand">
                     <img src="{{ asset('images/brand/logo.png') }}" alt="{{ $siteName }}" class="h-14 w-14 object-contain">
                     <div>
                         <p class="font-bold text-brand-green text-lg leading-tight">{{ $siteName }}</p>
@@ -138,6 +138,14 @@
                     Don't have an account?
                     <a href="{{ route('register') }}" class="auth-link">Register here</a>
                 </p>
+
+                <a href="/join" class="join-pay-card">
+                    <img src="/join/qr.svg" width="84" height="84" alt="QR code to open the ₹350 join form">
+                    <span>
+                        <strong>New student · Scan QR</strong>
+                        <span>Scan to open the form. Pay ₹350 with CCAvenue ICICI. Username, password, and the login link come by email for the standard you choose.</span>
+                    </span>
+                </a>
 
                 <a href="{{ route('pwa.install') }}" class="pwa-home-install">
                     <span class="pwa-home-install-icon" aria-hidden="true">

@@ -41,4 +41,12 @@ return [
         'key' => env('GOOGLE_VISION_API_KEY'),
     ],
 
+    'ccavenue' => [
+        'merchant_id' => env('CCAVENUE_MERCHANT_ID'),
+        'access_code' => env('CCAVENUE_ACCESS_CODE'),
+        'working_key' => env('CCAVENUE_WORKING_KEY'),
+        'mode' => env('CCAVENUE_MODE', 'live'),
+        'amount' => env('CCAVENUE_AMOUNT', 350),
+    ],
+
 ];
