@@ -6,8 +6,7 @@
     <div class="admin-page space-y-6">
         @include('admin.partials.alert')
 
-        <form method="POST" action="{{ route('admin.exam-papers.store') }}" enctype="multipart/form-data" class="admin-card max-w-4xl space-y-4 p-5 sm:p-6"
-              x-data="examPaperPicker(@js($standards), @js(['medium' => old('medium', ''), 'standard_id' => old('standard_id', ''), 'subject_value' => old('subject_id', ''), 'by_name' => false]))">
+        <form method="POST" action="{{ route('admin.exam-papers.store') }}" enctype="multipart/form-data" class="admin-card max-w-4xl space-y-4 p-5 sm:p-6" data-exam-picker data-require-medium="1">
             @csrf
             @if ($errors->any())
                 <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -21,28 +20,30 @@
             <div class="grid gap-4 sm:grid-cols-3">
                 <div>
                     <label class="admin-label" for="upload-medium">Medium</label>
-                    <select id="upload-medium" name="medium" x-model="medium" @change="pickMedium()" required class="admin-select w-full">
+                    <select id="upload-medium" name="medium" data-medium-select required class="admin-select w-full">
                         <option value="">Select medium</option>
-                        <option value="english">English</option>
-                        <option value="gujarati">Gujarati</option>
+                        <option value="english" @selected(old('medium') === 'english')>English</option>
+                        <option value="gujarati" @selected(old('medium') === 'gujarati')>Gujarati</option>
                     </select>
                 </div>
                 <div>
                     <label class="admin-label" for="upload-standard">Standard</label>
-                    <select id="upload-standard" name="standard_id" x-model="standardId" @change="pickStandard()" required class="admin-select w-full">
+                    <select id="upload-standard" name="standard_id" data-standard-select required class="admin-select w-full">
                         <option value="">Select standard</option>
-                        <template x-for="row in standardOptions()" :key="row.id">
-                            <option :value="row.id" x-text="row.name"></option>
-                        </template>
+                        @foreach ($standards as $standard)
+                            <option value="{{ $standard['id'] }}" data-medium="{{ $standard['medium'] }}" @selected((string) old('standard_id') === (string) $standard['id'])>{{ $standard['name'] }}</option>
+                        @endforeach
                     </select>
                 </div>
                 <div>
                     <label class="admin-label" for="upload-subject">Subject</label>
-                    <select id="upload-subject" name="subject_id" x-model="subjectValue" required class="admin-select w-full">
+                    <select id="upload-subject" name="subject_id" data-subject-select required class="admin-select w-full">
                         <option value="">Select subject</option>
-                        <template x-for="subject in subjectOptions()" :key="subject.id">
-                            <option :value="optionValue(subject)" x-text="subject.name"></option>
-                        </template>
+                        @foreach ($standards as $standard)
+                            @foreach ($standard['subjects'] as $subject)
+                                <option value="{{ $subject['id'] }}" data-standard="{{ $standard['id'] }}" data-medium="{{ $standard['medium'] }}" @selected((string) old('subject_id') === (string) $subject['id'])>{{ $subject['name'] }}</option>
+                            @endforeach
+                        @endforeach
                     </select>
                 </div>
             </div>
@@ -63,32 +64,33 @@
         <div class="admin-card">
             <div class="admin-card-top"></div>
             <div class="admin-card-body space-y-4">
-                <form method="GET" class="grid gap-4 sm:grid-cols-4"
-                      x-data="examPaperPicker(@js($standards), @js(['medium' => $filters['medium'], 'standard_id' => $filters['standard_id'], 'subject_value' => $filters['subject'], 'by_name' => true]))">
+                <form method="GET" class="grid gap-4 sm:grid-cols-4" data-exam-picker>
                     <div>
                         <label class="admin-label">Medium</label>
-                        <select name="medium" x-model="medium" @change="pickMedium()" class="admin-select w-full">
+                        <select name="medium" data-medium-select class="admin-select w-full">
                             <option value="">All mediums</option>
-                            <option value="english">English</option>
-                            <option value="gujarati">Gujarati</option>
+                            <option value="english" @selected(($filters['medium'] ?? '') === 'english')>English</option>
+                            <option value="gujarati" @selected(($filters['medium'] ?? '') === 'gujarati')>Gujarati</option>
                         </select>
                     </div>
                     <div>
                         <label class="admin-label">Standard</label>
-                        <select name="standard_id" x-model="standardId" @change="pickStandard()" class="admin-select w-full">
+                        <select name="standard_id" data-standard-select class="admin-select w-full">
                             <option value="">All standards</option>
-                            <template x-for="row in standardOptions()" :key="'f'+row.id">
-                                <option :value="row.id" x-text="row.name"></option>
-                            </template>
+                            @foreach ($standards as $standard)
+                                <option value="{{ $standard['id'] }}" data-medium="{{ $standard['medium'] }}" @selected((string) ($filters['standard_id'] ?? '') === (string) $standard['id'])>{{ $standard['name'] }}</option>
+                            @endforeach
                         </select>
                     </div>
                     <div>
                         <label class="admin-label">Subject</label>
-                        <select name="subject" x-model="subjectValue" class="admin-select w-full">
+                        <select name="subject" data-subject-select class="admin-select w-full">
                             <option value="">All subjects</option>
-                            <template x-for="subject in subjectOptions()" :key="'f'+subject.id">
-                                <option :value="optionValue(subject)" x-text="subject.name"></option>
-                            </template>
+                            @foreach ($standards as $standard)
+                                @foreach ($standard['subjects'] as $subject)
+                                    <option value="{{ $subject['name'] }}" data-standard="{{ $standard['id'] }}" data-medium="{{ $standard['medium'] }}" @selected(($filters['subject'] ?? '') === $subject['name'])>{{ $subject['name'] }}</option>
+                                @endforeach
+                            @endforeach
                         </select>
                     </div>
                     <div class="flex items-end gap-2">
@@ -142,34 +144,39 @@
     </div>
 
     <script>
-        window.examPaperPicker = function (standards, selected) {
-            return {
-                standards: standards || [],
-                medium: selected.medium || '',
-                standardId: selected.standard_id ? String(selected.standard_id) : '',
-                subjectValue: selected.subject_value ? String(selected.subject_value) : '',
-                byName: !!selected.by_name,
-                standardOptions() {
-                    if (!this.medium) {
-                        return this.byName ? this.standards : [];
-                    }
-                    return this.standards.filter((row) => row.medium === this.medium);
-                },
-                subjectOptions() {
-                    const row = this.standards.find((item) => String(item.id) === String(this.standardId));
-                    return row ? row.subjects : [];
-                },
-                optionValue(subject) {
-                    return this.byName ? subject.name : String(subject.id);
-                },
-                pickMedium() {
-                    this.standardId = '';
-                    this.subjectValue = '';
-                },
-                pickStandard() {
-                    this.subjectValue = '';
-                },
-            };
-        };
+        document.querySelectorAll('[data-exam-picker]').forEach(function (form) {
+            var mediumSelect = form.querySelector('[data-medium-select]');
+            var standardSelect = form.querySelector('[data-standard-select]');
+            var subjectSelect = form.querySelector('[data-subject-select]');
+            var requireMedium = form.getAttribute('data-require-medium') === '1';
+            if (!mediumSelect || !standardSelect || !subjectSelect) {
+                return;
+            }
+            function apply(resetChildren) {
+                var medium = mediumSelect.value;
+                var keepStandard = !resetChildren;
+                Array.prototype.forEach.call(standardSelect.options, function (option, index) {
+                    if (index === 0) return;
+                    var show = medium === '' ? !requireMedium : option.getAttribute('data-medium') === medium;
+                    option.hidden = !show;
+                    option.disabled = !show;
+                    if (show && option.value === standardSelect.value) keepStandard = true;
+                });
+                if (!keepStandard) standardSelect.value = '';
+                var standardId = standardSelect.value;
+                var keepSubject = !resetChildren;
+                Array.prototype.forEach.call(subjectSelect.options, function (option, index) {
+                    if (index === 0) return;
+                    var show = standardId !== '' && option.getAttribute('data-standard') === standardId;
+                    option.hidden = !show;
+                    option.disabled = !show;
+                    if (show && option.value === subjectSelect.value) keepSubject = true;
+                });
+                if (!keepSubject) subjectSelect.value = '';
+            }
+            mediumSelect.addEventListener('change', function () { apply(true); });
+            standardSelect.addEventListener('change', function () { apply(true); });
+            apply(false);
+        });
     </script>
 </x-app-layout>

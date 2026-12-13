@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ExamPaperUpload;
+use App\Models\Material;
 use App\Models\Standard;
 use App\Models\Subject;
 use Illuminate\Http\RedirectResponse;
@@ -26,7 +27,12 @@ class ExamPaperController extends Controller
             ->select('exam_paper_uploads.*')
             ->join('standards', 'standards.id', '=', 'exam_paper_uploads.standard_id')
             ->with('standard:id,name,medium,slug')
-            ->when($medium !== '', fn ($query) => $query->where('standards.medium', $medium))
+            ->when($medium !== '', function ($query) use ($medium) {
+                $query->where(function ($inner) use ($medium) {
+                    $inner->where('standards.medium', $medium)
+                        ->orWhereRaw('LOWER(standards.medium) = ?', [$medium]);
+                });
+            })
             ->when($standardId > 0, fn ($query) => $query->where('exam_paper_uploads.standard_id', $standardId))
             ->when($subjectName !== '', fn ($query) => $query->where('exam_paper_uploads.subject_name', $subjectName))
             ->orderBy('standards.medium')
@@ -63,7 +69,7 @@ class ExamPaperController extends Controller
             ->where('standard_id', $standard->id)
             ->findOrFail($validated['subject_id']);
 
-        if ($standard->medium !== $validated['medium']) {
+        if (Material::normalizeMedium($standard->medium) !== $validated['medium']) {
             return back()->withInput()->withErrors([
                 'standard_id' => 'Choose a standard for the selected medium.',
             ]);
@@ -121,7 +127,7 @@ class ExamPaperController extends Controller
             ->map(fn (Standard $standard) => [
                 'id' => $standard->id,
                 'name' => $standard->name,
-                'medium' => (string) $standard->medium,
+                'medium' => Material::normalizeMedium($standard->medium) ?: strtolower((string) $standard->medium),
                 'subjects' => $standard->activeSubjects->map(fn (Subject $subject) => [
                     'id' => $subject->id,
                     'name' => $subject->name,
