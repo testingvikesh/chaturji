@@ -131,13 +131,14 @@
                                 </td>
                                 <td>{{ $student->order_id }}</td>
                                 <td>{{ optional($student->paid_at)->format('d M Y, h:i A') ?: '—' }}</td>
-                                <td>
+                                <td class="whitespace-nowrap">
+                                    <a href="{{ route('admin.payment-students.edit', $student) }}" class="text-xs font-semibold text-brand-green hover:underline">Edit</a>
                                     @if ($student->status === 'success')
-                                        <span class="text-xs font-semibold text-emerald-700">Active</span>
+                                        <span class="ml-3 text-xs font-semibold text-emerald-700">Active</span>
                                     @else
-                                        <form method="POST" action="{{ route('admin.payment-students.activate', $student) }}" onsubmit="return confirm('Activate this student login now?')">
+                                        <form method="POST" action="{{ route('admin.payment-students.activate', $student) }}" class="inline" onsubmit="return confirm('Activate this student login now?')">
                                             @csrf
-                                            <button type="submit" class="text-xs font-semibold text-brand-green hover:underline">Activate</button>
+                                            <button type="submit" class="ml-3 text-xs font-semibold text-brand-green hover:underline">Activate</button>
                                         </form>
                                     @endif
                                 </td>

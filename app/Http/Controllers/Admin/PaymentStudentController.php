@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\PaidEnrollment;
 use App\Models\Standard;
+use App\Models\User;
 use App\Support\PaidStudentAccount;
 use App\Support\PaymentStudentExcelExporter;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,6 +27,83 @@ class PaymentStudentController extends Controller
             'filters' => $request->only(['search', 'standard', 'medium', 'status', 'city']),
             'summary' => $summary,
         ]);
+    }
+
+    public function edit(PaidEnrollment $enrollment): View
+    {
+        return view('admin.payment-students.edit', [
+            'student' => $enrollment,
+            'standards' => $this->standards(),
+        ]);
+    }
+
+    public function update(Request $request, PaidEnrollment $enrollment): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'mobile' => ['required', 'regex:/^[6-9][0-9]{9}$/'],
+            'email' => ['required', 'email', 'max:255'],
+            'password' => ['required', 'string', 'min:6', 'max:40'],
+            'medium' => ['required', 'in:english,gujarati'],
+            'standard' => ['required', 'string', 'max:80'],
+            'city' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        $linked = $enrollment->user;
+        $mobileOwner = User::query()->where('mobile', $validated['mobile'])->first();
+        $emailOwner = User::query()->where('email', $validated['email'])->first();
+
+        if (($mobileOwner && $mobileOwner->role !== 'student') || ($emailOwner && $emailOwner->role !== 'student')) {
+            return back()->withInput()->withErrors([
+                'mobile' => 'This mobile or email belongs to another login.',
+            ]);
+        }
+
+        if ($mobileOwner && $emailOwner && $mobileOwner->id !== $emailOwner->id) {
+            return back()->withInput()->withErrors([
+                'email' => 'This email belongs to another student.',
+            ]);
+        }
+
+        if ($linked && (($mobileOwner && $mobileOwner->id !== $linked->id) || ($emailOwner && $emailOwner->id !== $linked->id))) {
+            return back()->withInput()->withErrors([
+                'mobile' => 'This mobile or email is already used by another student.',
+            ]);
+        }
+
+        $enrollment->fill([
+            'name' => $validated['name'],
+            'mobile' => $validated['mobile'],
+            'email' => $validated['email'],
+            'login_password' => $validated['password'],
+            'medium' => $validated['medium'],
+            'standard' => $validated['standard'],
+            'city' => $validated['city'] ?: null,
+        ])->save();
+
+        $user = $linked ?? $mobileOwner ?? $emailOwner;
+        if ($user && $user->role === 'student') {
+            $user->fill([
+                'name' => $enrollment->name,
+                'email' => $enrollment->email,
+                'mobile' => $enrollment->mobile,
+                'medium' => $enrollment->medium,
+                'standard' => $enrollment->standard,
+                'city' => $enrollment->city,
+                'role' => 'student',
+                'is_approved' => true,
+                'password' => $validated['password'],
+            ])->save();
+            if ((int) $enrollment->user_id !== (int) $user->id) {
+                $enrollment->forceFill(['user_id' => $user->id])->save();
+            }
+        } elseif ($enrollment->status === 'success') {
+            PaidStudentAccount::open($enrollment->fresh());
+        }
+
+        return redirect()
+            ->route('admin.payment-students.index')
+            ->with('success', $enrollment->name.' was updated. The login uses this mobile and password.');
     }
 
     public function activate(PaidEnrollment $enrollment): RedirectResponse
