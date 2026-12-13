@@ -50,5 +50,14 @@
     </div>
     @include('layouts.partials.page-nav-loader')
     @include('layouts.partials.disable-context-menu')
+    @php
+        $showPaidGuide = auth()->check()
+            && auth()->user()->role === 'student'
+            && auth()->user()->isPaidStudent()
+            && (session('paid_student_guide') || request()->routeIs('student.exam-papers.index'));
+    @endphp
+    @if ($showPaidGuide)
+        @include('student.partials.paid-guide-popup')
+    @endif
 </body>
 </html>

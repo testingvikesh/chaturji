@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ExamAnswerSheet;
 use App\Models\ExamPaperUpload;
+use App\Models\Material;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -123,7 +124,12 @@ class UploadedPaperAiChecker
      */
     private function requestCheck(string $key, ExamPaperUpload $paper, array $paperParts, array $sheetParts): array
     {
-        $language = $paper->standard?->mediumLabel() ?: 'English';
+        $medium = Material::normalizeMedium($paper->medium);
+        $language = match ($medium) {
+            'gujarati' => 'Gujarati',
+            'english' => 'English',
+            default => $paper->standard?->mediumLabel() ?: 'English',
+        };
         $content = [[
             'type' => 'text',
             'text' => $this->prompt($paper, $language),
@@ -182,6 +188,10 @@ class UploadedPaperAiChecker
 
     private function prompt(ExamPaperUpload $paper, string $language): string
     {
+        if ((int) $paper->total_marks <= 0) {
+            return $this->printedMarksPrompt($paper, $language);
+        }
+
         $standard = trim(($paper->standard?->name ?: '').' '.$language);
 
         return <<<PROMPT
@@ -194,6 +204,36 @@ Total marks: {$paper->total_marks}
 
 Check every question you can read.
 - Use the marks printed on the question paper. If a question has no printed marks, share the remaining marks fairly. The sum of max_marks must equal {$paper->total_marks}.
+- Read Gujarati and English handwriting. Copy only what the student actually wrote into student_answer. If a question is blank, student_answer is empty and awarded is 0.
+- Objective questions (MCQ, true/false, fill the blank, match, one word): full marks only for the correct option or word, otherwise 0.
+- Subjective questions: give partial marks for each correct point. A vague line does not get full marks.
+- correct_answer is the expected answer for that question, from the paper's answer key when one is printed, otherwise from the class syllabus.
+- awarded is a number from 0 to max_marks. Halves are allowed.
+- covered is a list of the exact points the student wrote correctly. Use an empty list when nothing is correct.
+- missing is a list of the important points the answer still needs. Use an empty list when the answer is complete.
+- comment is one encouraging teacher sentence in {$language}. Name the point that earned the marks. Full marks can say Excellent. Partial marks can say Nice try.
+- tip is one extra point the student should add next time. Leave tip empty when the answer already has full marks.
+- Do not skip a question that is on the paper. Do not add a question that is not on the paper.
+
+Return JSON only:
+{"remarks":"two sentence overall comment in {$language}","questions":[{"number":"1","question":"...","max_marks":2,"awarded":1,"student_answer":"...","correct_answer":"...","covered":["point the student wrote"],"missing":["point still needed"],"comment":"Nice try. The answer names the main idea.","tip":"Also add one example."}]}
+PROMPT;
+    }
+
+    private function printedMarksPrompt(ExamPaperUpload $paper, string $language): string
+    {
+        $standard = trim(($paper->standard?->name ?: '').' '.$language);
+
+        return <<<PROMPT
+You are a school exam checker. The question paper comes first. One student's handwritten answer sheet comes after it. Each may be page images or a PDF.
+
+Paper: {$paper->title}
+Class: {$standard}
+Subject: {$paper->subject_name}
+Total marks: use the marks printed beside each question on the question paper.
+
+Check every question you can read.
+- Use the marks printed on the question paper. If a question has no printed marks, give it 1 mark.
 - Read Gujarati and English handwriting. Copy only what the student actually wrote into student_answer. If a question is blank, student_answer is empty and awarded is 0.
 - Objective questions (MCQ, true/false, fill the blank, match, one word): full marks only for the correct option or word, otherwise 0.
 - Subjective questions: give partial marks for each correct point. A vague line does not get full marks.
@@ -255,6 +295,11 @@ PROMPT;
         }
 
         $sum = array_sum(array_column($questions, 'awarded'));
+        $maxSum = round((float) array_sum(array_column($questions, 'max_marks')), 2);
+
+        if ($paperTotal <= 0) {
+            $paperTotal = $maxSum;
+        }
 
         if ($paperTotal > 0 && $sum > $paperTotal) {
             $factor = $paperTotal / $sum;

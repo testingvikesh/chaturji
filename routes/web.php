@@ -204,6 +204,10 @@ Route::middleware(['auth', 'student'])->prefix('student')->name('student.')->gro
     Route::put('/change-password', [StudentProfileController::class, 'updatePassword'])->name('password.update');
 
     Route::get('/exam-papers', [StudentSelfExamPageController::class, 'examPapers'])->name('exam-papers.index');
+    Route::post('/exam-papers/{examPaper}/sheet', [StudentSelfExamPageController::class, 'storeSheet'])->name('exam-papers.sheet');
+    Route::post('/exam-papers/{examPaper}/recheck', [StudentSelfExamPageController::class, 'recheckSheet'])->name('exam-papers.recheck');
+    Route::get('/exam-papers/{examPaper}/checked', [StudentSelfExamPageController::class, 'checkedSheet'])->name('exam-papers.checked');
+    Route::get('/exam-papers/{examPaper}/sheet-file', [StudentSelfExamPageController::class, 'sheetFile'])->name('exam-papers.sheet-file');
     Route::get('/exam-papers/{examPaper}/file', [StudentSelfExamPageController::class, 'examPaperFile'])->name('exam-papers.file');
     Route::get('/exams', [StudentSelfExamPageController::class, 'index'])->name('exams.index');
     Route::get('/exams/create', [StudentExamController::class, 'create'])->name('exams.create');

@@ -186,6 +186,10 @@ class AuthController extends Controller
 
         $redirect = redirect()->intended($this->redirectForRole($role));
 
+        if ($role === 'student' && $user->isPaidStudent()) {
+            $redirect->with('paid_student_guide', true);
+        }
+
         if ($role === 'teacher') {
             $slotCount = app(\App\Support\TeacherTimetableService::class)->requiredCountForTeacher($user->id);
             if ($slotCount > 0) {
