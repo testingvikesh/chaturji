@@ -114,7 +114,7 @@
                         <tbody>
                             @forelse ($papers as $paper)
                                 <tr>
-                                    <td>{{ $paper->standard?->mediumLabel() ?? '—' }}</td>
+                                    <td>{{ \App\Models\Standard::MEDIUMS[$paper->medium] ?? $paper->standard?->mediumLabel() ?? '—' }}</td>
                                     <td>{{ $paper->standard?->name ?? '—' }}</td>
                                     <td>{{ $paper->subject_name }}</td>
                                     <td class="font-semibold text-slate-900">{{ $paper->title }}</td>
@@ -157,7 +157,7 @@
                 var keepStandard = !resetChildren;
                 Array.prototype.forEach.call(standardSelect.options, function (option, index) {
                     if (index === 0) return;
-                    var show = medium === '' ? !requireMedium : option.getAttribute('data-medium') === medium;
+                    var show = medium === '' ? !requireMedium : true;
                     option.hidden = !show;
                     option.disabled = !show;
                     if (show && option.value === standardSelect.value) keepStandard = true;

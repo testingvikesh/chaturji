@@ -11,6 +11,7 @@ class ExamPaperUpload extends Model
     protected $fillable = [
         'teacher_id',
         'standard_id',
+        'medium',
         'subject_name',
         'title',
         'exam_date',

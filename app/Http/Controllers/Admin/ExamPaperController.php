@@ -69,15 +69,10 @@ class ExamPaperController extends Controller
             ->where('standard_id', $standard->id)
             ->findOrFail($validated['subject_id']);
 
-        if (Material::normalizeMedium($standard->medium) !== $validated['medium']) {
-            return back()->withInput()->withErrors([
-                'standard_id' => 'Choose a standard for the selected medium.',
-            ]);
-        }
-
         $paper = ExamPaperUpload::query()->create([
             'teacher_id' => $request->user()->id,
             'standard_id' => $standard->id,
+            'medium' => $validated['medium'],
             'subject_name' => $subject->name,
             'title' => $validated['title'],
             'total_marks' => 0,

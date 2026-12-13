@@ -7,6 +7,7 @@ use App\Models\ExamPaperUpload;
 use App\Models\Material;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -103,11 +104,17 @@ class SelfExamPageController extends BaseStudentController
 
         try {
             $papers = ExamPaperUpload::query()
-                ->whereHas('standard', function ($query) use ($user, $medium) {
-                    $query->where('slug', $user->standard);
-                    if ($medium) {
-                        $query->where('medium', $medium);
-                    }
+                ->whereHas('standard', fn ($query) => $query->where('slug', $user->standard))
+                ->when($medium && Schema::hasColumn('exam_paper_uploads', 'medium'), function ($query) use ($medium) {
+                    $query->where(function ($inner) use ($medium) {
+                        $inner->where('medium', $medium)
+                            ->orWhere(function ($legacy) use ($medium) {
+                                $legacy->whereNull('medium')->whereHas('standard', function ($standard) use ($medium) {
+                                    $standard->where('medium', $medium)
+                                        ->orWhereRaw('LOWER(medium) = ?', [$medium]);
+                                });
+                            });
+                    });
                 })
                 ->with('standard:id,name,medium')
                 ->orderBy('subject_name')
@@ -131,11 +138,12 @@ class SelfExamPageController extends BaseStudentController
 
         $standard = $examPaper->standard;
         $medium = Material::normalizeMedium($user->medium);
+        $paperMedium = Material::normalizeMedium($examPaper->medium) ?: Material::normalizeMedium($standard?->medium);
         abort_unless(
             $standard
             && $standard->slug === (string) $user->standard
             && $medium
-            && $standard->medium === $medium
+            && $paperMedium === $medium
             && Storage::disk('local')->exists($examPaper->paper_path),
             404
         );
