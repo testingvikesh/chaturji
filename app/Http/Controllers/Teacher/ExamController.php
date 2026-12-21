@@ -54,6 +54,7 @@ class ExamController extends Controller
     {
         $validated = $request->validate([
             'standard' => ['required', 'string', 'max:50'],
+            'medium' => ['required', 'in:english,gujarati'],
             'subject_id' => ['required', 'integer', 'exists:subjects,id'],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
@@ -75,6 +76,7 @@ class ExamController extends Controller
         $exam = Exam::query()->create([
             'teacher_id' => auth()->id(),
             'standard' => $standard->slug,
+            'medium' => $validated['medium'],
             'subject_id' => $subject->id,
             'title' => $validated['title'],
             'description' => $validated['description'] ?? null,
@@ -115,6 +117,7 @@ class ExamController extends Controller
     {
         $validated = $request->validate([
             'standard' => ['required', 'string', 'max:50'],
+            'medium' => ['required', 'in:english,gujarati'],
             'subject_id' => ['required', 'integer', 'exists:subjects,id'],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
@@ -137,6 +140,7 @@ class ExamController extends Controller
 
         $exam->fill([
             'standard' => $standard->slug,
+            'medium' => $validated['medium'],
             'subject_id' => $subject->id,
             'title' => $validated['title'],
             'description' => $validated['description'] ?? null,
@@ -623,6 +627,7 @@ class ExamController extends Controller
     {
         return collect($meta)->only([
             'standard',
+            'medium',
             'subject_id',
             'chapter_id',
             'topic_id',

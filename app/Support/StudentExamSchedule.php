@@ -54,6 +54,7 @@ class StudentExamSchedule
         $query = Exam::query()
             ->where('status', 'published')
             ->where('standard', $user->standard)
+            ->forStudentMedium($user->medium)
             ->whereNotNull('starts_at')
             ->with('subject:id,name');
 

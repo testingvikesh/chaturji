@@ -27,7 +27,7 @@
         @endif
 
         <div class="admin-card p-6 space-y-4">
-            @include('teacher.partials.paper-curriculum-fields', ['standards' => $standards])
+            @include('teacher.partials.paper-curriculum-fields', ['standards' => $standards, 'withMedium' => true, 'selectedMedium' => old('medium')])
 
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1">Title *</label>
@@ -93,6 +93,15 @@
         @endif
 
         <div class="admin-card p-6 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Medium *</label>
+                <select name="medium" required class="w-full rounded-xl border-slate-200">
+                    <option value="">Select Medium</option>
+                    <option value="english" @selected(old('medium') === 'english')>English</option>
+                    <option value="gujarati" @selected(old('medium') === 'gujarati')>Gujarati</option>
+                </select>
+            </div>
+
             <div class="grid sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1">Standard *</label>

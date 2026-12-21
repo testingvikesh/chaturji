@@ -55,6 +55,7 @@ class SelfExamPageController extends BaseStudentController
                         $q->where('is_self_exam', 0)->orWhereNull('is_self_exam');
                     })
                     ->when($user->standard, fn ($q) => $q->where('standard', $user->standard))
+                    ->forStudentMedium($user->medium)
                     ->with(['subject:id,name', 'teacher:id,name'])
                     ->withCount('questions')
                     ->latest()
@@ -63,6 +64,7 @@ class SelfExamPageController extends BaseStudentController
                 $teacherExams = Exam::query()
                     ->where('status', 'published')
                     ->when($user->standard, fn ($q) => $q->where('standard', $user->standard))
+                    ->forStudentMedium($user->medium)
                     ->with(['subject:id,name', 'teacher:id,name'])
                     ->withCount('questions')
                     ->latest()
@@ -75,6 +77,7 @@ class SelfExamPageController extends BaseStudentController
                 $teacherExams = Exam::query()
                     ->where('status', 'published')
                     ->when($user->standard, fn ($q) => $q->where('standard', $user->standard))
+                    ->forStudentMedium($user->medium)
                     ->with(['subject:id,name', 'teacher:id,name'])
                     ->withCount('questions')
                     ->latest()

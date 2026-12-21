@@ -1,3 +1,14 @@
+@if (! empty($withMedium))
+<div>
+    <label class="block text-sm font-medium text-slate-700 mb-1">Medium *</label>
+    <select name="medium" data-exam-medium required class="w-full rounded-xl border-slate-200" @change="onSubjectChange()">
+        <option value="">Select Medium</option>
+        <option value="english" @selected(old('medium', $selectedMedium ?? '') === 'english')>English</option>
+        <option value="gujarati" @selected(old('medium', $selectedMedium ?? '') === 'gujarati')>Gujarati</option>
+    </select>
+</div>
+@endif
+
 <div class="grid sm:grid-cols-2 gap-4">
     <div>
         <label class="block text-sm font-medium text-slate-700 mb-1">Standard *</label>

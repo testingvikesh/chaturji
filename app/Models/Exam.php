@@ -19,6 +19,7 @@ class Exam extends Model
         'student_id',
         'is_self_exam',
         'standard',
+        'medium',
         'subject_id',
         'chapter_id',
         'topic_id',
@@ -59,6 +60,48 @@ class Exam extends Model
         }
 
         return $cached;
+    }
+
+    public static function hasMediumColumn(): bool
+    {
+        static $cached = null;
+
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        try {
+            $cached = Schema::hasColumn((new static)->getTable(), 'medium');
+        } catch (\Throwable) {
+            $cached = false;
+        }
+
+        return $cached;
+    }
+
+    public function scopeForStudentMedium($query, ?string $medium)
+    {
+        if (! static::hasMediumColumn()) {
+            return $query;
+        }
+
+        $medium = \App\Models\Material::normalizeMedium($medium);
+
+        return $query->where(function ($inner) use ($medium) {
+            $inner->whereNull('medium')->orWhere('medium', '');
+            if ($medium) {
+                $inner->orWhere('medium', $medium);
+            }
+        });
+    }
+
+    public function matchesStudentMedium(?string $medium): bool
+    {
+        if (! static::hasMediumColumn() || ! filled($this->medium)) {
+            return true;
+        }
+
+        return \App\Models\Material::normalizeMedium($this->medium) === \App\Models\Material::normalizeMedium($medium);
     }
 
     public function hasUploadedPaper(): bool

@@ -104,7 +104,17 @@ function teacherPaperBuilder(cfg) {
                 this.available = {};
                 return;
             }
-            const res = await fetch(this.chaptersUrl + '?subject_id=' + encodeURIComponent(this.subjectId));
+            const mediumEl = this.$root.querySelector('[data-exam-medium]');
+            const medium = mediumEl ? mediumEl.value : '';
+            if (mediumEl && !medium) {
+                this.chapters = [];
+                this.chapterIds = [];
+                this.topics = [];
+                this.topicIds = [];
+                this.available = {};
+                return;
+            }
+            const res = await fetch(this.chaptersUrl + '?subject_id=' + encodeURIComponent(this.subjectId) + (medium ? '&medium=' + encodeURIComponent(medium) : ''));
             this.chapters = await res.json();
             if (reset) {
                 this.chapterIds = [];

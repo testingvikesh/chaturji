@@ -38,6 +38,7 @@ trait HandlesPaperBuilder
 
         if ($forExam) {
             $rules += [
+                'medium' => ['required', 'in:english,gujarati'],
                 'instructions' => ['nullable', 'string'],
                 'duration_minutes' => ['nullable', 'integer', 'min:1', 'max:600'],
                 'starts_at' => ['nullable', 'date'],
@@ -61,7 +62,7 @@ trait HandlesPaperBuilder
         $keys = ['standard', 'subject_id', 'chapter_id', 'topic_id', 'title', 'description', 'status'];
 
         if ($forExam) {
-            $keys = array_merge($keys, ['instructions', 'duration_minutes', 'starts_at', 'ends_at']);
+            $keys = array_merge($keys, ['medium', 'instructions', 'duration_minutes', 'starts_at', 'ends_at']);
         } else {
             $keys[] = 'due_at';
         }
@@ -151,7 +152,7 @@ trait HandlesPaperBuilder
         }
 
         $allowed = collect();
-        foreach ($this->teacherMediumsForSubject((int) $subject->id) as $medium) {
+        foreach ($this->teacherMediumsForSubject((int) $subject->id, request('medium')) as $medium) {
             foreach (Material::forStudentSubject($subject, $medium) as $material) {
                 $allowed->put((int) $material->id, $material);
             }
@@ -177,7 +178,7 @@ trait HandlesPaperBuilder
     /**
      * @return list<string>
      */
-    private function teacherMediumsForSubject(int $subjectId): array
+    private function teacherMediumsForSubject(int $subjectId, mixed $chosen = null): array
     {
         $fromAllotment = TeacherSubject::query()
             ->where('teacher_id', auth()->id())
@@ -189,7 +190,14 @@ trait HandlesPaperBuilder
             ->values()
             ->all();
 
-        return $fromAllotment !== [] ? $fromAllotment : array_keys(Standard::MEDIUMS);
+        $allowed = $fromAllotment !== [] ? $fromAllotment : array_keys(Standard::MEDIUMS);
+        $chosen = Material::normalizeMedium(is_string($chosen) ? $chosen : null);
+
+        if ($chosen && in_array($chosen, $allowed, true)) {
+            return [$chosen];
+        }
+
+        return $allowed;
     }
 
     /**

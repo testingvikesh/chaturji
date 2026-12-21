@@ -356,7 +356,7 @@ class ExamController extends BaseStudentController
             return;
         }
 
-        abort_unless($exam->standard === $user->standard, 404);
+        abort_unless($exam->standard === $user->standard && $exam->matchesStudentMedium($user->medium), 404);
 
         $phase = $exam->schedulePhase();
         if ($phase === 'upcoming') {

@@ -32,7 +32,7 @@
         ])
 
         <div class="admin-card p-6 space-y-4">
-            @include('teacher.partials.paper-curriculum-fields', ['standards' => $standards, 'selectedStatus' => old('status', $exam->status)])
+            @include('teacher.partials.paper-curriculum-fields', ['standards' => $standards, 'selectedStatus' => old('status', $exam->status), 'withMedium' => true, 'selectedMedium' => old('medium', $exam->medium)])
 
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1">Title *</label>

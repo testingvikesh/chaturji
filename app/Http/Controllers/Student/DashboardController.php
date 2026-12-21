@@ -27,10 +27,10 @@ class DashboardController extends Controller
                     $q->where(function ($inner) use ($user) {
                         $inner->where('is_self_exam', true)->where('student_id', $user->id);
                     })->orWhere(function ($inner) use ($user) {
-                        $inner->where('is_self_exam', false)->where('standard', $user->standard);
+                        $inner->where('is_self_exam', false)->where('standard', $user->standard)->forStudentMedium($user->medium);
                     });
                 } else {
-                    $q->where('standard', $user->standard);
+                    $q->where('standard', $user->standard)->forStudentMedium($user->medium);
                 }
             })
             ->count();
