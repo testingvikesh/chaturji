@@ -109,6 +109,63 @@ class ExamController extends Controller
             ->with('success', 'Exam PDF uploaded. Students will see this PDF.');
     }
 
+    private function updatePdf(Request $request, Exam $exam): RedirectResponse
+    {
+        $validated = $request->validate([
+            'standard' => ['required', 'string', 'max:50'],
+            'subject_id' => ['required', 'integer', 'exists:subjects,id'],
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string'],
+            'instructions' => ['nullable', 'string'],
+            'duration_minutes' => ['nullable', 'integer', 'min:1'],
+            'starts_at' => ['nullable', 'date'],
+            'ends_at' => ['nullable', 'date', 'after:starts_at'],
+            'status' => ['required', 'in:draft,published'],
+            'total_marks' => ['required', 'integer', 'min:1', 'max:500'],
+            'paper' => ['nullable', 'file', 'mimes:pdf', 'max:20480'],
+        ]);
+
+        $standard = Standard::query()->where('is_active', true)->where('slug', $validated['standard'])->firstOrFail();
+        $subject = Subject::query()
+            ->where('is_active', true)
+            ->where('standard_id', $standard->id)
+            ->findOrFail($validated['subject_id']);
+
+        $wasPublished = $exam->isPublished();
+
+        $exam->fill([
+            'standard' => $standard->slug,
+            'subject_id' => $subject->id,
+            'title' => $validated['title'],
+            'description' => $validated['description'] ?? null,
+            'instructions' => $validated['instructions'] ?? null,
+            'duration_minutes' => $validated['duration_minutes'] ?? null,
+            'starts_at' => $validated['starts_at'] ?? null,
+            'ends_at' => $validated['ends_at'] ?? null,
+            'status' => $validated['status'],
+            'total_marks' => $validated['total_marks'],
+        ]);
+
+        if ($request->hasFile('paper')) {
+            $oldPath = $exam->paper_path;
+            $path = $request->file('paper')->store('exams/'.$exam->id, 'local');
+            if (filled($oldPath) && $oldPath !== $path) {
+                Storage::disk('local')->delete($oldPath);
+            }
+            $exam->paper_path = $path;
+            $exam->paper_name = $request->file('paper')->getClientOriginalName();
+        }
+
+        $exam->save();
+
+        if ($exam->isPublished()) {
+            StudentNotificationService::examPublished($exam, $wasPublished ? 'updated' : 'created');
+        }
+
+        return redirect()->route('teacher.exams.show', $exam)
+            ->with('success', 'Exam PDF updated. Students will see this PDF.');
+    }
+
     public function paperFile(Exam $exam): StreamedResponse
     {
         $this->authorizeExam($exam);
@@ -303,8 +360,11 @@ class ExamController extends Controller
         $this->authorizeExam($exam);
 
         if ($exam->hasUploadedPaper()) {
-            return redirect()->route('teacher.exams.show', $exam)
-                ->with('error', 'This exam uses an uploaded PDF.');
+            return view('teacher.exams.edit-pdf', [
+                'exam' => $exam,
+                'pdfStandards' => Standard::query()->where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'slug']),
+                'pdfSubjects' => Subject::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'standard_id']),
+            ]);
         }
         $exam->load(['subject', 'chapter', 'topic']);
 
@@ -322,8 +382,7 @@ class ExamController extends Controller
         $this->authorizeExam($exam);
 
         if ($exam->hasUploadedPaper()) {
-            return redirect()->route('teacher.exams.show', $exam)
-                ->with('error', 'This exam uses an uploaded PDF.');
+            return $this->updatePdf($request, $exam);
         }
 
         $wasPublished = $exam->isPublished();
