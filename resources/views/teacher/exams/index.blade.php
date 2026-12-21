@@ -17,6 +17,7 @@
                     <tr>
                         <th>Title</th>
                         <th>Standard</th>
+                        <th>Medium</th>
                         <th>Subject</th>
                         <th>Questions</th>
                         <th>Marks</th>
@@ -30,6 +31,7 @@
                         <tr>
                             <td class="font-semibold">{{ $exam->title }}</td>
                             <td>{{ str_replace('_', ' ', ucwords($exam->standard, '_')) }}</td>
+                            <td>{{ \App\Models\Standard::MEDIUMS[$exam->medium] ?? ($exam->medium ? ucfirst($exam->medium) : '—') }}</td>
                             <td>{{ $exam->subject?->name ?? '—' }}</td>
                             <td>{{ $exam->questions_count }}</td>
                             <td>{{ $exam->total_marks }}</td>
@@ -56,7 +58,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="text-center text-slate-500 py-8">No exams yet. Create your first exam.</td></tr>
+                        <tr><td colspan="9" class="text-center text-slate-500 py-8">No exams yet. Create your first exam.</td></tr>
                     @endforelse
                 </tbody>
             </table>
