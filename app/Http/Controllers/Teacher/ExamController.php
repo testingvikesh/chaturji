@@ -18,6 +18,7 @@ use App\Support\MaterialTopicReader;
 use App\Support\PaperTypeHelper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -79,12 +80,13 @@ class ExamController extends Controller
             'description' => $validated['description'] ?? null,
             'instructions' => $validated['instructions'] ?? null,
             'duration_minutes' => $validated['duration_minutes'] ?? null,
-            'starts_at' => $validated['starts_at'] ?? null,
-            'ends_at' => $validated['ends_at'] ?? null,
+            'starts_at' => $this->schoolTime($validated['starts_at'] ?? null),
+            'ends_at' => $this->schoolTime($validated['ends_at'] ?? null),
             'status' => $validated['status'],
             'total_marks' => $validated['total_marks'],
             'generation_config' => [
                 'generated_from' => 'teacher_exam_pdf',
+                'school_time_utc' => true,
             ],
         ]);
 
@@ -140,11 +142,16 @@ class ExamController extends Controller
             'description' => $validated['description'] ?? null,
             'instructions' => $validated['instructions'] ?? null,
             'duration_minutes' => $validated['duration_minutes'] ?? null,
-            'starts_at' => $validated['starts_at'] ?? null,
-            'ends_at' => $validated['ends_at'] ?? null,
+            'starts_at' => $this->schoolTime($validated['starts_at'] ?? null),
+            'ends_at' => $this->schoolTime($validated['ends_at'] ?? null),
             'status' => $validated['status'],
             'total_marks' => $validated['total_marks'],
         ]);
+
+        $config = is_array($exam->generation_config) ? $exam->generation_config : [];
+        $config['generated_from'] = 'teacher_exam_pdf';
+        $config['school_time_utc'] = true;
+        $exam->generation_config = $config;
 
         if ($request->hasFile('paper')) {
             $oldPath = $exam->paper_path;
@@ -164,6 +171,15 @@ class ExamController extends Controller
 
         return redirect()->route('teacher.exams.show', $exam)
             ->with('success', 'Exam PDF updated. Students will see this PDF.');
+    }
+
+    private function schoolTime(?string $value): ?string
+    {
+        if (! filled($value)) {
+            return null;
+        }
+
+        return Carbon::parse($value, Exam::SCHOOL_TIMEZONE)->utc()->toDateTimeString();
     }
 
     public function paperFile(Exam $exam): StreamedResponse
