@@ -8,6 +8,7 @@ use App\Models\Exam;
 use App\Models\ExamQuestion;
 use App\Models\MaterialTopic;
 use App\Models\Standard;
+use App\Models\Subject;
 use App\Services\SelfExamGeneratorService;
 use App\Services\StudentNotificationService;
 use App\Support\ActivityLogger;
@@ -17,7 +18,9 @@ use App\Support\MaterialTopicReader;
 use App\Support\PaperTypeHelper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExamController extends Controller
 {
@@ -41,7 +44,77 @@ class ExamController extends Controller
         return view('teacher.exams.create', [
             'standards' => $this->standardOptions(),
             'paperTypes' => PaperTypeHelper::types(),
+            'pdfStandards' => Standard::query()->where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'slug']),
+            'pdfSubjects' => Subject::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'standard_id']),
         ]);
+    }
+
+    public function storePdf(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'standard' => ['required', 'string', 'max:50'],
+            'subject_id' => ['required', 'integer', 'exists:subjects,id'],
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string'],
+            'instructions' => ['nullable', 'string'],
+            'duration_minutes' => ['nullable', 'integer', 'min:1'],
+            'starts_at' => ['nullable', 'date'],
+            'ends_at' => ['nullable', 'date', 'after:starts_at'],
+            'status' => ['required', 'in:draft,published'],
+            'total_marks' => ['required', 'integer', 'min:1', 'max:500'],
+            'paper' => ['required', 'file', 'mimes:pdf', 'max:20480'],
+        ]);
+
+        $standard = Standard::query()->where('is_active', true)->where('slug', $validated['standard'])->firstOrFail();
+        $subject = Subject::query()
+            ->where('is_active', true)
+            ->where('standard_id', $standard->id)
+            ->findOrFail($validated['subject_id']);
+
+        $exam = Exam::query()->create([
+            'teacher_id' => auth()->id(),
+            'standard' => $standard->slug,
+            'subject_id' => $subject->id,
+            'title' => $validated['title'],
+            'description' => $validated['description'] ?? null,
+            'instructions' => $validated['instructions'] ?? null,
+            'duration_minutes' => $validated['duration_minutes'] ?? null,
+            'starts_at' => $validated['starts_at'] ?? null,
+            'ends_at' => $validated['ends_at'] ?? null,
+            'status' => $validated['status'],
+            'total_marks' => $validated['total_marks'],
+            'generation_config' => [
+                'generated_from' => 'teacher_exam_pdf',
+            ],
+        ]);
+
+        $path = $request->file('paper')->store('exams/'.$exam->id, 'local');
+        $exam->update([
+            'paper_path' => $path,
+            'paper_name' => $request->file('paper')->getClientOriginalName(),
+        ]);
+
+        if ($exam->isPublished()) {
+            StudentNotificationService::examPublished($exam);
+        }
+
+        ActivityLogger::log(
+            'teacher.exam.create',
+            'Created exam from PDF: '.$exam->title,
+            $exam,
+            ['title' => $exam->title, 'status' => $exam->status]
+        );
+
+        return redirect()->route('teacher.exams.show', $exam)
+            ->with('success', 'Exam PDF uploaded. Students will see this PDF.');
+    }
+
+    public function paperFile(Exam $exam): StreamedResponse
+    {
+        $this->authorizeExam($exam);
+        abort_unless($exam->hasUploadedPaper() && Storage::disk('local')->exists($exam->paper_path), 404);
+
+        return Storage::disk('local')->response($exam->paper_path, $exam->paper_name ?: 'exam-paper.pdf');
     }
 
     public function preview(Request $request): View|RedirectResponse
@@ -207,9 +280,13 @@ class ExamController extends Controller
             ->with($located ? 'success' : 'error', $message);
     }
 
-    public function printPaper(Exam $exam): View
+    public function printPaper(Exam $exam): View|StreamedResponse
     {
         $this->authorizeExam($exam);
+
+        if ($exam->hasUploadedPaper()) {
+            return $this->paperFile($exam);
+        }
 
         $exam->load(['subject', 'chapter:id,name,sort_order', 'topic:id,name', 'questions']);
         $grouped = PaperTypeHelper::groupInPaperOrder($exam->questions);
@@ -221,9 +298,14 @@ class ExamController extends Controller
         return view('teacher.exams.print', compact('exam', 'grouped', 'breakdown'));
     }
 
-    public function edit(Exam $exam): View
+    public function edit(Exam $exam): View|RedirectResponse
     {
         $this->authorizeExam($exam);
+
+        if ($exam->hasUploadedPaper()) {
+            return redirect()->route('teacher.exams.show', $exam)
+                ->with('error', 'This exam uses an uploaded PDF.');
+        }
         $exam->load(['subject', 'chapter', 'topic']);
 
         return view('teacher.exams.edit', [
@@ -238,6 +320,11 @@ class ExamController extends Controller
     public function update(Request $request, Exam $exam): RedirectResponse
     {
         $this->authorizeExam($exam);
+
+        if ($exam->hasUploadedPaper()) {
+            return redirect()->route('teacher.exams.show', $exam)
+                ->with('error', 'This exam uses an uploaded PDF.');
+        }
 
         $wasPublished = $exam->isPublished();
         $request->validate($this->paperMetaRules(true));
@@ -294,6 +381,11 @@ class ExamController extends Controller
     {
         $this->authorizeExam($exam);
 
+        if ($exam->hasUploadedPaper()) {
+            return redirect()->route('teacher.exams.show', $exam)
+                ->with('error', 'This exam uses an uploaded PDF.');
+        }
+
         $config = is_array($exam->generation_config) ? $exam->generation_config : [];
         $typeCounts = PaperTypeHelper::normalizeCounts($config['type_counts'] ?? []);
         $marksPerType = PaperTypeHelper::normalizeMarksPerType($config['marks_per_type'] ?? [], $typeCounts);
@@ -338,6 +430,10 @@ class ExamController extends Controller
     public function destroy(Exam $exam): RedirectResponse
     {
         $this->authorizeExam($exam);
+        if ($exam->hasUploadedPaper()) {
+            Storage::disk('local')->deleteDirectory('exams/'.$exam->id);
+        }
+
         $exam->delete();
 
         return redirect()->route('teacher.exams.index')->with('success', 'Exam deleted successfully.');

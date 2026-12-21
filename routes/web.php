@@ -216,6 +216,7 @@ Route::middleware(['auth', 'student'])->prefix('student')->name('student.')->gro
     Route::post('/exams/paper-preview', [StudentExamController::class, 'paperPreview'])->name('exams.paper-preview');
     Route::get('/exams/{exam}/preview', [StudentExamController::class, 'preview'])->name('exams.preview');
     Route::get('/exams/{exam}/print', [StudentExamController::class, 'printPaper'])->name('exams.print');
+    Route::get('/exams/{exam}/paper', [StudentExamController::class, 'paperFile'])->name('exams.paper');
     Route::get('/exams/{exam}', [StudentExamController::class, 'show'])->name('exams.show');
     Route::post('/exams/{exam}/submit-answer-pdf', [StudentExamController::class, 'submitAnswerPdf'])->name('exams.submit-answer-pdf');
     Route::post('/work-attempts/objective', [StudentWorkAttemptController::class, 'storeObjective'])->name('work-attempts.objective');
@@ -298,6 +299,8 @@ Route::middleware(['auth', 'teacher'])->prefix('teacher')->name('teacher.')->gro
     Route::delete('exam-papers/{examPaper}', [TeacherExamPaperUploadController::class, 'destroy'])->name('exam-papers.destroy');
 
     Route::post('exams/preview', [TeacherExamController::class, 'preview'])->name('exams.preview');
+    Route::post('exams/pdf', [TeacherExamController::class, 'storePdf'])->name('exams.pdf');
+    Route::get('exams/{exam}/paper', [TeacherExamController::class, 'paperFile'])->name('exams.paper');
     Route::get('exams/{exam}/print', [TeacherExamController::class, 'printPaper'])->name('exams.print');
     Route::post('exams/{exam}/regenerate', [TeacherExamController::class, 'regenerate'])->name('exams.regenerate');
     Route::get('exams/{exam}/questions/{question}/edit', [TeacherExamController::class, 'editQuestion'])->name('exams.questions.edit');

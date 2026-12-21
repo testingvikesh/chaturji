@@ -17,7 +17,7 @@
             </div>
 
             <div class="flex flex-wrap gap-2 shrink-0">
-                <a href="{{ route('student.exams.print', $exam) }}" target="_blank" rel="noopener"
+                <a href="{{ $exam->hasUploadedPaper() ? route('student.exams.paper', $exam) : route('student.exams.print', $exam) }}" target="_blank" rel="noopener"
                    class="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-800 shadow-sm transition hover:bg-amber-100">
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
@@ -55,7 +55,11 @@
 
         @include('student.partials.exam-submission-results', ['submission' => $submission ?? null])
 
-        @if ($grouped->isEmpty())
+        @if ($exam->hasUploadedPaper())
+            <div class="admin-card overflow-hidden">
+                <iframe src="{{ route('student.exams.paper', $exam) }}" title="{{ $exam->title }}" style="display:block;width:100%;height:80vh;border:0;background:#f8fafc;"></iframe>
+            </div>
+        @elseif ($grouped->isEmpty())
             <div class="admin-card p-8 text-center text-slate-500 text-sm">No questions added to this exam yet.</div>
         @else
             @include('student.partials.paper-view', [

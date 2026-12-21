@@ -6,7 +6,7 @@
                 <h2 class="admin-page-title">{{ $exam->title }}</h2>
             </div>
             <div class="flex flex-wrap gap-2">
-                <a href="{{ route('teacher.exams.print', $exam) }}" target="_blank" rel="noopener"
+                <a href="{{ $exam->hasUploadedPaper() ? route('teacher.exams.paper', $exam) : route('teacher.exams.print', $exam) }}" target="_blank" rel="noopener"
                    class="inline-flex items-center gap-2 rounded-xl bg-brand-green px-4 py-2 text-sm font-semibold text-white hover:bg-brand-green-dark transition">
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 9V4h12v5M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v6H6v-6z"/>
@@ -49,7 +49,11 @@
             <div class="admin-card p-5"><p class="text-sm text-slate-600">{{ $exam->description }}</p></div>
         @endif
 
-        @if ($breakdown !== [])
+        @if ($exam->hasUploadedPaper())
+            <div class="admin-card overflow-hidden">
+                <iframe src="{{ route('teacher.exams.paper', $exam) }}" title="{{ $exam->title }}" style="display:block;width:100%;height:80vh;border:0;background:#f8fafc;"></iframe>
+            </div>
+        @elseif ($breakdown !== [])
             @include('teacher.partials.paper-breakdown', [
                 'breakdown' => $breakdown,
                 'totalMarks' => $exam->total_marks,
@@ -57,6 +61,7 @@
             ])
         @endif
 
+        @unless ($exam->hasUploadedPaper())
         @php $questionNumber = 0; @endphp
         @foreach ($grouped as $type => $typeQuestions)
             <div class="admin-card overflow-hidden">
@@ -85,5 +90,6 @@
                 </div>
             </div>
         @endforeach
+        @endunless
     </div>
 </x-teacher-layout>

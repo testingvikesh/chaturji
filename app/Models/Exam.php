@@ -30,6 +30,8 @@ class Exam extends Model
         'ends_at',
         'status',
         'total_marks',
+        'paper_path',
+        'paper_name',
         'generation_config',
     ];
 
@@ -57,6 +59,11 @@ class Exam extends Model
         }
 
         return $cached;
+    }
+
+    public function hasUploadedPaper(): bool
+    {
+        return filled($this->paper_path);
     }
 
     public function teacher(): BelongsTo

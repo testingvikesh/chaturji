@@ -15,7 +15,9 @@ use App\Support\TeachingHomeworkLayout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExamController extends BaseStudentController
 {
@@ -260,10 +262,23 @@ class ExamController extends BaseStudentController
         ]);
     }
 
-    public function printPaper(Exam $exam): View
+    public function paperFile(Exam $exam): StreamedResponse
     {
         $user = auth()->user();
         $this->authorizeExamAccess($exam, $user);
+        abort_unless($exam->hasUploadedPaper() && Storage::disk('local')->exists($exam->paper_path), 404);
+
+        return Storage::disk('local')->response($exam->paper_path, $exam->paper_name ?: 'exam-paper.pdf');
+    }
+
+    public function printPaper(Exam $exam): View|StreamedResponse
+    {
+        $user = auth()->user();
+        $this->authorizeExamAccess($exam, $user);
+
+        if ($exam->hasUploadedPaper()) {
+            return $this->paperFile($exam);
+        }
 
         $exam->load(['subject', 'chapter:id,name,sort_order', 'topic:id,name', 'teacher:id,name', 'questions.chapterQuestion']);
         $paper = $this->paperViewData($exam);

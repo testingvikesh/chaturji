@@ -12,7 +12,11 @@
     </x-slot>
 
     <div class="admin-page space-y-6">
-        @if ($grouped->isEmpty())
+        @if ($exam->hasUploadedPaper())
+            <div class="admin-card overflow-hidden">
+                <iframe src="{{ route('student.exams.paper', $exam) }}" title="{{ $exam->title }}" style="display:block;width:100%;height:80vh;border:0;background:#f8fafc;"></iframe>
+            </div>
+        @elseif ($grouped->isEmpty())
             <div class="admin-card p-8 text-center text-slate-500 text-sm">No questions in this exam yet.</div>
         @else
             @include('student.partials.paper-view', [
