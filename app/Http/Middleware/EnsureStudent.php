@@ -64,7 +64,7 @@ class EnsureStudent
             return true;
         }
 
-        if (! in_array($route, ['student.exams.show', 'student.exams.print', 'student.exams.submit-answer-pdf'], true)) {
+        if (! in_array($route, ['student.exams.show', 'student.exams.print', 'student.exams.paper', 'student.exams.submit-answer-pdf'], true)) {
             return false;
         }
 
