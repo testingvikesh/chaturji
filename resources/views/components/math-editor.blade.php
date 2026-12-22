@@ -6,6 +6,10 @@
 ])
 
 <div class="math-editor" data-math-editor>
+    <div class="math-editor-tools" style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="math-editor-copy" style="border:1px solid #cbd5e1;background:#fff;color:#1a367c;border-radius:999px;padding:5px 12px;font-weight:800;font-size:12px;cursor:pointer;">Copy</button>
+        <button type="button" class="math-editor-paste" style="border:1px solid #1a367c;background:#1a367c;color:#fff;border-radius:999px;padding:5px 12px;font-weight:800;font-size:12px;cursor:pointer;">Paste</button>
+    </div>
     <div class="math-editor-area"
          contenteditable="true"
          role="textbox"
@@ -284,6 +288,82 @@
                 paintPreview(root, value);
             }
 
+            function selectedText(box) {
+                const selection = window.getSelection();
+                if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+                    return '';
+                }
+                const range = selection.getRangeAt(0);
+                if (!box.contains(range.commonAncestorContainer)) {
+                    return '';
+                }
+                return selection.toString();
+            }
+
+            function copyText(text) {
+                if (!text) {
+                    return Promise.resolve(false);
+                }
+                if (navigator.clipboard && window.isSecureContext) {
+                    return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () {
+                        return fallbackCopy(text);
+                    });
+                }
+                return Promise.resolve(fallbackCopy(text));
+            }
+
+            function fallbackCopy(text) {
+                const area = document.createElement('textarea');
+                area.value = text;
+                area.setAttribute('readonly', '');
+                area.style.position = 'fixed';
+                area.style.left = '-9999px';
+                document.body.appendChild(area);
+                area.select();
+                let ok = false;
+                try { ok = document.execCommand('copy'); } catch (error) { ok = false; }
+                document.body.removeChild(area);
+                return ok;
+            }
+
+            function pasteInto(box) {
+                const apply = function (plain, html) {
+                    box.focus();
+                    const markup = clipboardHtml(html || '', plain || '');
+                    if (!insertHtml(box, markup) && !insertPlain(plain || '')) {
+                        box.appendChild(document.createTextNode(plain || markup.replace(/<[^>]+>/g, '')));
+                    }
+                    sync(box);
+                };
+                if (navigator.clipboard && window.isSecureContext && navigator.clipboard.read) {
+                    return navigator.clipboard.read().then(function (items) {
+                        const item = items && items[0];
+                        if (!item) {
+                            return navigator.clipboard.readText().then(function (plain) { apply(plain, ''); });
+                        }
+                        const plainJob = item.types.indexOf('text/plain') >= 0
+                            ? item.getType('text/plain').then(function (blob) { return blob.text(); })
+                            : Promise.resolve('');
+                        const htmlJob = item.types.indexOf('text/html') >= 0
+                            ? item.getType('text/html').then(function (blob) { return blob.text(); })
+                            : Promise.resolve('');
+                        return Promise.all([plainJob, htmlJob]).then(function (parts) {
+                            apply(parts[0], parts[1]);
+                        });
+                    }).catch(function () {
+                        if (navigator.clipboard.readText) {
+                            return navigator.clipboard.readText().then(function (plain) { apply(plain, ''); });
+                        }
+                        box.focus();
+                    });
+                }
+                if (navigator.clipboard && navigator.clipboard.readText) {
+                    return navigator.clipboard.readText().then(function (plain) { apply(plain, ''); });
+                }
+                box.focus();
+                return Promise.resolve();
+            }
+
             function init(root) {
                 if (root.dataset.ready === '1') {
                     return;
@@ -291,6 +371,28 @@
                 root.dataset.ready = '1';
                 const box = root.querySelector('.math-editor-area');
                 const form = root.closest('form');
+                const copyBtn = root.querySelector('.math-editor-copy');
+                const pasteBtn = root.querySelector('.math-editor-paste');
+                if (copyBtn) {
+                    copyBtn.addEventListener('click', function () {
+                        const text = selectedText(box) || serialize(box).replace(/\u00a0/g, ' ').trim();
+                        copyText(text).then(function (ok) {
+                            copyBtn.textContent = ok ? 'Copied' : 'Copy';
+                            window.setTimeout(function () { copyBtn.textContent = 'Copy'; }, 1400);
+                        });
+                    });
+                }
+                if (pasteBtn) {
+                    pasteBtn.addEventListener('click', function () {
+                        pasteInto(box).then(function () {
+                            pasteBtn.textContent = 'Pasted';
+                            window.setTimeout(function () { pasteBtn.textContent = 'Paste'; }, 1400);
+                        }).catch(function () {
+                            pasteBtn.textContent = 'Paste';
+                            box.focus();
+                        });
+                    });
+                }
                 box.addEventListener('paste', function (event) {
                     const plain = readClipboard(event, 'text/plain');
                     const html = readClipboard(event, 'text/html');

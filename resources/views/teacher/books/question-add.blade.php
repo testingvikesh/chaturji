@@ -27,7 +27,7 @@
                 <input type="hidden" name="question_type" value="{{ $type }}">
 
                 <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                    Add a new {{ $typeLabel }} question on this topic. Students see it with the other questions.
+                    Add a new {{ $typeLabel }} question on this topic. Use Copy and Paste on each box. Students see it with the other questions.
                 </div>
 
                 <div>

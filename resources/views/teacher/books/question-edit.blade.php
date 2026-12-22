@@ -24,7 +24,7 @@
                 <input type="hidden" name="medium" value="{{ $medium }}">
 
                 <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                    Edit the question, options, and answer. Subscript and superscript stay when you paste maths.
+                    Edit the question, options, and answer. Use Copy and Paste on each box, or paste with Ctrl+V. Subscript and superscript stay when you paste maths.
                 </div>
 
                 <div>

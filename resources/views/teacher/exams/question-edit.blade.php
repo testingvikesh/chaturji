@@ -15,7 +15,7 @@
                 @method('PUT')
 
                 <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                    This updates the question and answer on the exam paper and in the chapter.
+                    This updates the question and answer on the exam paper and in the chapter. Use Copy and Paste on each box.
                 </div>
 
                 <div>
