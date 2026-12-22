@@ -6,6 +6,7 @@
     'topicRouteExtra' => [],
     'emptyText' => 'No material chapters available for this subject yet.',
     'topicsClickable' => true,
+    'canDeleteChapter' => false,
 ])
 
 @php
@@ -13,6 +14,7 @@
 
     $isExampleSubject = MaterialWorkedExamples::isExampleSubject($subject);
     $topicsClickable = (bool) $topicsClickable;
+    $canDeleteChapter = (bool) $canDeleteChapter;
     $topicRouteExtraQuery = $topicRouteExtra === [] ? '' : ('?'.http_build_query($topicRouteExtra));
 
     // Build topic URLs without calling route() hundreds of times.
@@ -65,6 +67,8 @@
             @endphp
 
             <article class="book-index-chapter">
+                <div style="display:flex;align-items:stretch;">
+                <div style="flex:1;min-width:0;">
                 @if ($chapterUrl)
                     <a href="{{ $chapterUrl }}" class="book-index-chapter-head group">
                         <span class="book-index-chapter-no">{{ $chapterNo }}</span>
@@ -116,7 +120,21 @@
                             </svg>
                         </span>
                     </button>
+                @endif
+                </div>
+                @if ($canDeleteChapter)
+                    <form method="POST"
+                          action="{{ route('admin.materials.chapters.destroy', [$topicRouteExtra['medium'] ?? 'english', $subject, $material]) }}"
+                          onsubmit="return confirm('Delete this chapter and its topics from books?')"
+                          style="display:flex;align-items:center;padding:0 14px 0 0;">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" style="border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:999px;padding:7px 12px;font-weight:800;font-size:12px;cursor:pointer;">Delete</button>
+                    </form>
+                @endif
+                </div>
 
+                @unless ($chapterUrl)
                     <div
                         x-show="openChapter === '{{ $chapterKey }}'"
                         x-cloak
@@ -200,7 +218,7 @@
                             <p class="book-index-empty">Topics will appear here after material topics are generated.</p>
                         @endif
                     </div>
-                @endif
+                @endunless
             </article>
         @endforeach
     </div>

@@ -10,7 +10,13 @@ use App\Models\Subject;
 use App\Support\MaterialPaperBank;
 use App\Support\MaterialTopicReader;
 use App\Support\MaterialWorkedExamples;
+use App\Support\ActivityLogger;
+use App\Support\MaterialSummaryNote;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class MaterialBrowserController extends Controller
@@ -154,6 +160,64 @@ class MaterialBrowserController extends Controller
             'readerNav' => $this->readerNav($subject->standard, $medium),
             'readerMaterialId' => $material->id,
         ]);
+    }
+
+    public function destroyChapter(string $medium, Subject $subject, Material $material): RedirectResponse
+    {
+        $medium = $this->normalizeMediumOrFail($medium);
+        abort_unless($subject->is_active, 404);
+        $subject->loadMissing('standard');
+        $standard = $subject->standard;
+        abort_unless($standard && $standard->is_active, 404);
+        abort_unless(
+            $material->matchesStudentSubject($subject)
+            && Material::normalizeMedium($material->medium) === $medium,
+            404
+        );
+
+        $chapterName = $material->displayChapterName();
+        $materialId = (int) $material->id;
+        $summaryFile = MaterialSummaryNote::filename($material);
+
+        DB::transaction(function () use ($material) {
+            MaterialTopic::query()->where('material_id', $material->id)->delete();
+            $material->delete();
+        });
+
+        try {
+            Storage::disk('local')->deleteDirectory('mindmaps/'.$materialId);
+            Cache::forget('material-textbook-pages-'.$materialId);
+            if ($summaryFile) {
+                Cache::forget('material-summary-note:v6:'.$materialId.':'.$summaryFile);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        Material::forgetStudentSubjectCache((int) $subject->id);
+        Material::forgetStandardSubjectListCache($standard);
+
+        ActivityLogger::log(
+            'admin.material.chapter.delete',
+            'Deleted chapter '.$chapterName.' from '.$subject->name,
+            $subject,
+            [
+                'material_id' => $materialId,
+                'chapter_name' => $chapterName,
+                'medium' => $medium,
+            ]
+        );
+
+        $remaining = Material::forStudentSubject($subject->fresh(), $medium);
+        if ($remaining->isEmpty()) {
+            return redirect()
+                ->route('admin.materials.standard', [$medium, $standard])
+                ->with('success', 'Chapter deleted.');
+        }
+
+        return redirect()
+            ->route('admin.materials.subject', [$medium, $subject])
+            ->with('success', 'Chapter deleted.');
     }
 
     public function material(string $medium, Subject $subject, Material $material): View

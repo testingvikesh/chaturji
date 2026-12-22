@@ -10,6 +10,7 @@
     </x-slot>
 
     <div class="admin-page space-y-4">
+        @include('admin.partials.alert')
         <p class="text-sm text-slate-500">
             <a href="{{ route('admin.materials.index') }}" class="text-brand-green hover:underline font-medium">All Materials</a>
             <span class="text-slate-300">/</span>

@@ -72,8 +72,17 @@ class ChapterController extends Controller
 
     public function destroy(Chapter $chapter)
     {
+        $chapter->load('subject.standard');
         $subject = $chapter->subject;
+        $materialIds = $chapter->materials()->pluck('id');
+        \App\Models\MaterialTopic::query()->whereIn('material_id', $materialIds)->delete();
+        $chapter->materials()->delete();
         $chapter->delete();
+
+        if ($subject) {
+            \App\Models\Material::forgetStudentSubjectCache((int) $subject->id);
+            \App\Models\Material::forgetStandardSubjectListCache($subject->standard);
+        }
 
         return redirect()->route('admin.subjects.chapters.index', $subject)->with('success', 'Chapter deleted successfully.');
     }

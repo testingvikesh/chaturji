@@ -34,6 +34,7 @@
                                     <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
                                 </a>
                                 <x-admin.action-edit :href="route('admin.chapters.edit', $chapter)" label="Edit chapter" />
+                                <x-admin.action-delete :action="route('admin.chapters.destroy', $chapter)" label="Delete chapter" confirm="Delete this chapter and its topics?" />
                             </div>
                         </td>
                     </tr>
