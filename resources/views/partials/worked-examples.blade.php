@@ -4,6 +4,7 @@
     'heading' => 'Solved Examples',
     'filterByPage' => false,
     'pages' => [],
+    'pageLabels' => [],
     'canEditExamples' => false,
     'subject' => null,
     'exampleEditMedium' => null,
@@ -57,12 +58,12 @@
                 <h3 class="worked-examples-title">
                     {{ $heading }}
                     @if ($filterByPage)
-                        <span class="worked-examples-page-title">· Page <span x-text="currentPage"></span></span>
+                        <span class="worked-examples-page-title">· <span x-text="pageLabel()"></span></span>
                     @endif
                 </h3>
                 <p class="worked-examples-sub">
                     @if ($filterByPage)
-                        Click a page number above to view that page's examples
+                        {{ $pageLabels ? 'Select an example number above to view it' : "Click a page number above to view that page's examples" }}
                     @else
                         {{ $examples->count() }} {{ Str::plural('example', $examples->count()) }} in this chapter
                     @endif

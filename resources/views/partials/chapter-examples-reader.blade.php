@@ -38,12 +38,16 @@
         ->groupBy(fn ($row) => \App\Support\MaterialWorkedExamples::normalizePage($row['page'] ?? '') ?: '0')
         ->map->count()
         ->all();
+    $exampleLabels = MaterialWorkedExamples::exampleLabels($examples);
+    $examplePageMap = MaterialWorkedExamples::examplePageMap($examples);
 @endphp
 
 <div class="admin-page material-reader"
      x-data="{
         currentPage: @js($defaultPage),
         counts: @js($pageCounts),
+        labels: @js((object) $exampleLabels),
+        pdfPages: @js((object) $examplePageMap),
         textbookOpen: false,
         textbookLoading: false,
         textbookTimer: null,
@@ -59,7 +63,16 @@
         isPage(page) {
             return String(this.currentPage) === String(page);
         },
+        pageLabel() {
+            return this.labels[this.currentPage] || ('Page ' + this.currentPage);
+        },
+        pdfPage() {
+            return this.pdfPages[this.currentPage] || this.currentPage;
+        },
         pageCountLabel() {
+            if (this.labels[this.currentPage]) {
+                return this.labels[this.currentPage];
+            }
             const n = this.counts[this.currentPage] || 0;
             return n + (n === 1 ? ' Example' : ' Examples') + ' · Page ' + this.currentPage;
         },
@@ -97,7 +110,7 @@
                     window.renderTextbookPages(box);
                 };
                 setTimeout(start, 150);
-                const el = document.getElementById('textbook-pdf-page-' + this.currentPage)
+                const el = document.getElementById('textbook-pdf-page-' + this.pdfPage())
                     || document.getElementById('textbook-page-' + this.currentPage);
                 if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
             });
@@ -190,7 +203,7 @@
                             @if ($material?->material_attachment)
                                 · {{ $material->textbookPdfFilename() }}
                             @endif
-                            · Page <span x-text="currentPage"></span>
+                            · Page <span x-text="pdfPage()"></span>
                         </p>
                         </div>
                     </div>
@@ -265,13 +278,14 @@
         @include('partials.subject-chapter-topic-row', [
             'subjectName' => $subject->name,
             'chapterName' => $material->displayChapterName(),
-            'topicName' => 'Page '.$defaultPage,
+            'topicName' => $exampleLabels[$defaultPage] ?? 'Page '.$defaultPage,
             'readerNav' => $readerNav ?? [],
             'subjectId' => $subject->id,
             'materialId' => $material->id,
             'topicId' => null,
             'pageMode' => true,
             'pages' => $pages,
+            'pageLabels' => $exampleLabels,
         ])
     </div>
 
@@ -281,6 +295,7 @@
         'heading' => 'Solved Examples — '.$material->displayChapterName(),
         'filterByPage' => true,
         'pages' => $pages,
+        'pageLabels' => $exampleLabels,
         'canEditExamples' => $canEditExamples,
         'subject' => $subject,
         'exampleEditMedium' => $exampleEditMedium,

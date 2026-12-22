@@ -20,7 +20,7 @@ class MaterialWorkedExamples
             return false;
         }
 
-        return (bool) preg_match('/^(maths?|mathematics|accounts?|accountancy|statics?|statistics)\b/u', $name);
+        return (bool) preg_match('/^(maths?|mathematics|accounts?|accountancy|accounting|statics?|statistics?)\b/u', $name);
     }
 
     /**
@@ -89,6 +89,36 @@ class MaterialWorkedExamples
             ->values();
     }
 
+    /**
+     * Account / Statistics chapters planned by example number: topic_order => PDF page.
+     * Empty for page-wise chapters.
+     *
+     * @param  Collection<int, array<string, mixed>>  $examples
+     * @return array<string, string>
+     */
+    public static function examplePageMap(Collection $examples): array
+    {
+        return $examples
+            ->filter(fn ($row) => ($row['unit'] ?? '') === 'example')
+            ->mapWithKeys(fn ($row) => [(string) $row['page'] => (string) $row['pdf_page']])
+            ->all();
+    }
+
+    /**
+     * Dropdown text for example-wise chapters: topic_order => "ઉદાહરણ 5".
+     *
+     * @param  Collection<int, array<string, mixed>>  $examples
+     * @return array<string, string>
+     */
+    public static function exampleLabels(Collection $examples): array
+    {
+        return $examples
+            ->filter(fn ($row) => ($row['unit'] ?? '') === 'example')
+            ->unique('page')
+            ->mapWithKeys(fn ($row) => [(string) $row['page'] => (string) $row['label']])
+            ->all();
+    }
+
     public static function countForMaterial(Material $material): int
     {
         return self::fromMaterial($material)->count();
@@ -150,9 +180,12 @@ class MaterialWorkedExamples
             $pageFallback = (string) $topicOrder;
         }
 
+        $unit = ($section['plan_unit'] ?? '') === 'example' ? 'example' : 'page';
+        $pdfPage = self::normalizePage((string) ($section['page_start'] ?? $section['page_no'] ?? ''));
+
         return collect($rawItems)
             ->values()
-            ->map(function ($item, int $index) use ($topicId, $pageFallback, $topicOrder, $edits) {
+            ->map(function ($item, int $index) use ($topicId, $pageFallback, $topicOrder, $edits, $unit, $pdfPage) {
                 if (! is_array($item)) {
                     return null;
                 }
@@ -190,6 +223,8 @@ class MaterialWorkedExamples
                     'uid' => 'example-'.$topicId.'-'.$itemId,
                     'topic_id' => $topicId,
                     'page' => $page,
+                    'unit' => $unit,
+                    'pdf_page' => $pdfPage,
                     'label' => $label,
                     'edit_key' => $editKey,
                     'item' => $item,

@@ -8,6 +8,7 @@
     'topicId' => null,
     'pageMode' => false,
     'pages' => [],
+    'pageLabels' => [],
 ])
 
 @once
@@ -105,18 +106,18 @@
         </label>
 
         @if ($pageMode)
-            <label class="{{ $metaChipBase }} border-amber-400 bg-amber-50 cursor-pointer hover:bg-amber-100 transition" title="Change page">
-                <span class="{{ $metaChipLabel }} text-amber-800">Page</span>
+            <label class="{{ $metaChipBase }} border-amber-400 bg-amber-50 cursor-pointer hover:bg-amber-100 transition" title="{{ $pageLabels ? 'Change example' : 'Change page' }}">
+                <span class="{{ $metaChipLabel }} text-amber-800">{{ $pageLabels ? 'Example' : 'Page' }}</span>
                 <span class="{{ $metaChipSep }} text-amber-500">:</span>
                 <span class="relative flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
                     <select
                         class="{{ $selectBase }} text-amber-900"
-                        aria-label="Change page"
+                        aria-label="{{ $pageLabels ? 'Change example' : 'Change page' }}"
                         x-model="currentPage"
                         @change="setPage($event.target.value)"
                     >
                         @foreach ($pages as $page)
-                            <option value="{{ $page }}">Page {{ $page }}</option>
+                            <option value="{{ $page }}">{{ $pageLabels[$page] ?? 'Page '.$page }}</option>
                         @endforeach
                     </select>
                     <svg class="h-3.5 w-3.5 shrink-0 text-amber-700 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -161,11 +162,11 @@
             <span class="{{ $metaChipValue }} text-slate-800">{{ $chapterDisplay }}</span>
         </div>
         <div class="{{ $metaChipBase }} border-amber-400 bg-amber-50" title="{{ $topicDisplay }}">
-            <span class="{{ $metaChipLabel }} text-amber-800">{{ $pageMode ? 'Page' : 'Topic' }}</span>
+            <span class="{{ $metaChipLabel }} text-amber-800">{{ $pageMode ? ($pageLabels ? 'Example' : 'Page') : 'Topic' }}</span>
             <span class="{{ $metaChipSep }} text-amber-500">:</span>
             <span class="{{ $metaChipValue }} text-amber-900">
                 @if ($pageMode)
-                    Page <span x-text="currentPage"></span>
+                    <span x-text="pageLabel()"></span>
                 @else
                     {{ $topicDisplay }}
                 @endif
