@@ -18,9 +18,6 @@ use Illuminate\View\View;
 
 class SettingController extends Controller
 {
-    /** Every standard: up to 2 teachers may share the same subject. */
-    private const SHARED_MAX_TEACHERS = 2;
-
     public function edit(): View
     {
         $this->removeInactiveTeacherSubjects();
@@ -77,9 +74,6 @@ class SettingController extends Controller
             ->unique()
             ->values();
 
-        $grade = self::gradeNumber($standard);
-        $maxTeachers = self::maxTeachersForGrade($grade);
-
         $allowedIds = Material::subjectsForStudent($standard, $medium)->pluck('id')->map(fn ($id) => (int) $id);
         $validIds = $subjectIds->intersect($allowedIds)->values();
 
@@ -89,32 +83,7 @@ class SettingController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($teacher, $standard, $medium, $validIds, $maxTeachers, $grade) {
-            $conflicts = [];
-
-            foreach ($validIds as $subjectId) {
-                $others = TeacherSubject::query()
-                    ->forActiveTeachers()
-                    ->with(['teacher:id,name', 'subject:id,name'])
-                    ->where('medium', $medium)
-                    ->where('subject_id', $subjectId)
-                    ->where('teacher_id', '!=', $teacher->id)
-                    ->lockForUpdate()
-                    ->get();
-
-                if ($others->count() >= $maxTeachers) {
-                    $names = $others->map(fn (TeacherSubject $row) => $row->teacher?->name ?: 'Teacher')->implode(', ');
-                    $subjectName = $others->first()?->subject?->name ?: 'Subject';
-                    $conflicts[] = $subjectName.' (already '.$others->count().'/'.$maxTeachers.': '.$names.')';
-                }
-            }
-
-            if ($conflicts !== []) {
-                throw ValidationException::withMessages([
-                    'subject_ids' => 'Each subject allows up to '.self::SHARED_MAX_TEACHERS.' teachers. '.implode(' · ', $conflicts),
-                ]);
-            }
-
+        DB::transaction(function () use ($teacher, $standard, $medium, $validIds) {
             TeacherSubject::query()
                 ->where('teacher_id', $teacher->id)
                 ->where('medium', $medium)
@@ -227,7 +196,7 @@ class SettingController extends Controller
     }
 
     /**
-     * @return array{mediums: array<string, string>, standards: list<array{id:int,name:string,grade:int}>, subjects: array<string, list<array{id:int,name:string,mine:bool,taken_by:?string,teacher_names:list<string>,slots_used:int,slots_max:int,locked:bool}>>}
+     * @return array{mediums: array<string, string>, standards: list<array{id:int,name:string,grade:int}>, subjects: array<string, list<array{id:int,name:string,mine:bool,teacher_names:list<string>,slots_used:int,locked:bool}>>}
      */
     private function formData(int $teacherId): array
     {
@@ -244,12 +213,10 @@ class SettingController extends Controller
         $subjects = [];
         foreach (array_keys(Standard::MEDIUMS) as $medium) {
             foreach ($standards as $standard) {
-                $grade = self::gradeNumber($standard);
-                $maxTeachers = self::maxTeachersForGrade($grade);
                 $key = $medium.'-'.$standard->id;
 
                 $subjects[$key] = Material::subjectsForStudent($standard, $medium)
-                    ->map(function (Subject $subject) use ($taken, $teacherId, $medium, $maxTeachers) {
+                    ->map(function (Subject $subject) use ($taken, $teacherId, $medium) {
                         $rows = $taken->filter(function (TeacherSubject $item) use ($subject, $medium) {
                             return (int) $item->subject_id === (int) $subject->id
                                 && Material::normalizeMedium($item->medium) === $medium;
@@ -258,18 +225,14 @@ class SettingController extends Controller
                         $mine = $rows->contains(fn (TeacherSubject $row) => (int) $row->teacher_id === $teacherId);
                         $others = $rows->filter(fn (TeacherSubject $row) => (int) $row->teacher_id !== $teacherId)->values();
                         $otherNames = $others->map(fn (TeacherSubject $row) => $row->teacher?->name ?: 'Teacher')->values()->all();
-                        $slotsUsed = $rows->count();
-                        $locked = ! $mine && $others->count() >= $maxTeachers;
 
                         return [
                             'id' => $subject->id,
                             'name' => $subject->name,
                             'mine' => (bool) $mine,
-                            'taken_by' => $locked ? implode(', ', $otherNames) : null,
                             'teacher_names' => $otherNames,
-                            'slots_used' => $slotsUsed,
-                            'slots_max' => $maxTeachers,
-                            'locked' => $locked,
+                            'slots_used' => $rows->count(),
+                            'locked' => false,
                         ];
                     })
                     ->values()
@@ -291,11 +254,6 @@ class SettingController extends Controller
     private static function gradeNumber(Standard $standard): int
     {
         return (int) preg_replace('/\D+/', '', (string) ($standard->slug ?: $standard->name));
-    }
-
-    private static function maxTeachersForGrade(int $grade): int
-    {
-        return self::SHARED_MAX_TEACHERS;
     }
 
     private function removeInactiveTeacherSubjects(): void

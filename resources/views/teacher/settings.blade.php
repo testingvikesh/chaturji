@@ -3,7 +3,7 @@
         <div>
             <span class="admin-section-label">Teacher</span>
             <h2 class="admin-page-title">Settings</h2>
-            <p class="admin-page-subtitle">Select medium, then standard, then subjects. For <strong>every standard</strong>, up to <strong>2 teachers</strong> can share the same subject.</p>
+            <p class="admin-page-subtitle">Select medium, then standard, then subjects. Any number of teachers can select the same subject.</p>
         </div>
     </x-slot>
 
@@ -191,14 +191,14 @@
                     </select>
                     @error('standard_id')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                     <p class="text-xs text-brand-green mt-2" x-show="standardId" x-cloak>
-                        Same subject can be selected by up to 2 teachers for this standard.
+                        The same subject can be selected by any number of teachers.
                     </p>
                 </div>
 
                 <div>
                     <label class="admin-label">3. Select subjects</label>
                     <p class="text-xs text-slate-500 mb-3">
-                        Tap cards to select. Up to 2 teachers may share one subject. Locked means both slots are full.
+                        Tap cards to select. One subject can be selected by unlimited teachers.
                     </p>
 
                     <div x-show="!medium" class="rounded-xl border border-dashed border-slate-200 p-6 text-sm text-slate-400 text-center">
@@ -255,24 +255,21 @@
                                 <span class="flex items-start justify-between gap-3">
                                     <span>
                                         <span class="block text-sm font-semibold text-slate-900" x-text="subject.name"></span>
-                                        <span class="block text-xs mt-1 text-slate-500" x-show="subject.slots_max > 1" x-cloak>
-                                            Teachers: <span x-text="subject.slots_used"></span>/<span x-text="subject.slots_max"></span>
+                                        <span class="block text-xs mt-1 text-slate-500" x-show="subject.slots_used > 0" x-cloak>
+                                            Teachers: <span x-text="subject.slots_used"></span>
                                             <span x-show="subject.teacher_names && subject.teacher_names.length" x-cloak>
                                                 · <span x-text="subject.teacher_names.join(', ')"></span>
                                             </span>
                                         </span>
-                                        <span class="block text-xs mt-1" x-show="subject.locked" x-cloak>
-                                            Full — <span class="font-semibold text-amber-800" x-text="subject.taken_by"></span>
-                                        </span>
-                                        <span class="block text-xs mt-1 text-brand-green" x-show="!subject.locked && isChecked(subject.id)">
+                                        <span class="block text-xs mt-1 text-brand-green" x-show="isChecked(subject.id)">
                                             Selected for you
                                         </span>
-                                        <span class="block text-xs mt-1 text-amber-700" x-show="!subject.locked && !isChecked(subject.id) && subject.teacher_names && subject.teacher_names.length" x-cloak>
+                                        <span class="block text-xs mt-1 text-amber-700" x-show="!isChecked(subject.id) && subject.teacher_names && subject.teacher_names.length" x-cloak>
                                             Also taken by <span x-text="subject.teacher_names.join(', ')"></span> (you can still join)
                                         </span>
                                     </span>
                                     <span class="mt-0.5 inline-flex h-5 w-5 items-center justify-center rounded border"
-                                          :class="isChecked(subject.id) && !subject.locked ? 'bg-brand-green border-brand-green text-white' : 'border-slate-300 bg-white text-transparent'">
+                                          :class="isChecked(subject.id) ? 'bg-brand-green border-brand-green text-white' : 'border-slate-300 bg-white text-transparent'">
                                         ✓
                                     </span>
                                 </span>
