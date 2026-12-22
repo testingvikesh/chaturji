@@ -29,6 +29,7 @@ class Material extends Model
         'topics_done',
         'material_json_name',
         'material_json',
+        'summary_note_edits',
         'html_name',
         'material_attachment',
     ];
@@ -36,7 +37,25 @@ class Material extends Model
     protected $casts = [
         'topics_total' => 'integer',
         'topics_done' => 'integer',
+        'summary_note_edits' => 'array',
     ];
+
+    public static function hasSummaryNoteEditsColumn(): bool
+    {
+        static $cached = null;
+
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        try {
+            $cached = \Illuminate\Support\Facades\Schema::hasColumn((new static)->getTable(), 'summary_note_edits');
+        } catch (\Throwable) {
+            $cached = false;
+        }
+
+        return $cached;
+    }
 
     public function chapter(): BelongsTo
     {

@@ -270,6 +270,12 @@ Route::middleware(['auth', 'teacher'])->prefix('teacher')->name('teacher.')->gro
     Route::put('/books/{subject}/topics/{materialTopic}/examples/{exampleKey}', [\App\Http\Controllers\Teacher\MaterialExampleController::class, 'update'])
         ->where('exampleKey', '[a-f0-9]{64}')
         ->name('books.examples.update');
+    Route::get('/books/{subject}/topics/{materialTopic}/summary-note/{page}/edit', [\App\Http\Controllers\Teacher\MaterialSummaryNoteController::class, 'edit'])
+        ->where('page', '[A-Za-z0-9._-]+')
+        ->name('books.summary-note.edit');
+    Route::put('/books/{subject}/topics/{materialTopic}/summary-note/{page}', [\App\Http\Controllers\Teacher\MaterialSummaryNoteController::class, 'update'])
+        ->where('page', '[A-Za-z0-9._-]+')
+        ->name('books.summary-note.update');
     Route::get('/logout-report', [LogoutReportController::class, 'create'])->name('logout-report.create');
     Route::get('/logout-report/chapters', [LogoutReportController::class, 'chapters'])->name('logout-report.chapters');
     Route::get('/logout-report/topics', [LogoutReportController::class, 'topics'])->name('logout-report.topics');

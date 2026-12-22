@@ -32,8 +32,13 @@
         && auth()->check()
         && (auth()->user()->role ?? null) === 'teacher';
 
-    $isTeacher = auth()->check() && (auth()->user()->role ?? null) === 'teacher';
+    $isTeacher = auth()->check() && strtolower(trim((string) (auth()->user()->role ?? ''))) === 'teacher';
     $canManageMindmap = $isTeacher && $material;
+    $canEditSummaryNote = $isTeacher
+        && $canEditQuestions
+        && $material
+        && $materialTopic
+        && $subject;
 
     $questionEditUrlBuilder = $canEditQuestions
         ? function ($question) use ($subject, $materialTopic, $questionEditMedium) {
@@ -273,6 +278,9 @@
                 openSections: {},
                 topicPage: Number(config.topicPage || 0),
                 init() {
+                    if (new URLSearchParams(window.location.search).get('study') === 'note') {
+                        this.openStudy('note');
+                    }
                     if (!this.sectionWise) {
                         return;
                     }
@@ -571,13 +579,14 @@
             .study-chips span, .study-flow { display: inline-block; background: #fff4cc; border-radius: 12px; padding: 7px 10px; font-weight: 700; }
             .study-flow { display: block; margin: 0 0 8px; text-align: center; }
             .study-trick { margin: 0 0 12px; padding: 12px; border-radius: 14px; background: #fff7ed; border: 1px dashed #fdba74; font-weight: 700; line-height: 1.5; }
-            .study-page-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
-            .study-page-top .study-kicker { margin-bottom: 0; flex: 1; }
-            .study-copy { display: flex; justify-content: flex-end; gap: 8px; margin: 0; flex-shrink: 0; }
-            .study-copy button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #e4d7b8; background: #fff; color: #1a367c; border-radius: 999px; padding: 7px 12px; font-weight: 800; font-size: 12px; cursor: pointer; }
-            .study-copy button.is-copied { background: #1a367c; color: #fff; border-color: #1a367c; }
-            .study-copy .study-mindmap-btn { border-color: #0f766e; color: #0f766e; }
-            .study-copy svg { width: 15px; height: 15px; }
+            .study-page-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+            .study-page-top .study-kicker { margin-bottom: 0; flex: 1 1 220px; min-width: 0; }
+            .study-copy { display: flex !important; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 0 auto; flex-shrink: 0; }
+            .study-copy button, .study-copy a { display: inline-flex !important; align-items: center; gap: 6px; border: 1px solid #e4d7b8; background: #fff; color: #1a367c !important; border-radius: 999px; padding: 7px 12px; font-weight: 800; font-size: 12px; cursor: pointer; text-decoration: none; line-height: 1.2; white-space: nowrap; }
+            .study-copy button.is-copied { background: #1a367c; color: #fff !important; border-color: #1a367c; }
+            .study-copy .study-mindmap-btn { border-color: #0f766e; color: #0f766e !important; }
+            .study-copy .study-edit-btn { border-color: #1a367c; background: #1a367c; color: #fff !important; }
+            .study-copy svg { width: 15px; height: 15px; flex-shrink: 0; }
             .mindmap-editor { z-index: 460; }
             .mindmap-editor-panel { width: min(560px, 100%); background: #fffdf8; border-radius: 22px; border: 1px solid #e7d7b0; box-shadow: 0 28px 70px rgba(11, 24, 56, 0.35); overflow: hidden; }
             .mindmap-editor-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
@@ -630,6 +639,18 @@
                                     $mindmapUrl = ($material && \App\Support\MindmapImage::page($pageKey) !== '')
                                         ? \App\Support\MindmapImage::url($material, $pageKey)
                                         : null;
+                                    $summaryEditUrl = null;
+                                    if ($canEditSummaryNote && preg_match('/^[A-Za-z0-9._-]+$/', $pageKey)) {
+                                        $summaryEditParams = [
+                                            'subject' => $subject,
+                                            'materialTopic' => $materialTopic,
+                                            'page' => $pageKey,
+                                        ];
+                                        if ($questionEditMedium) {
+                                            $summaryEditParams['medium'] = $questionEditMedium;
+                                        }
+                                        $summaryEditUrl = route('teacher.books.summary-note.edit', $summaryEditParams);
+                                    }
                                 @endphp
                                 <div class="study-page-top">
                                     <div class="study-kicker">
@@ -646,8 +667,14 @@
                                                 :class="copiedPage === @js($pageKey) && 'is-copied'"
                                                 :aria-label="copiedPage === @js($pageKey) ? 'Copied' : 'Copy page summary'">
                                             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                                            <span x-text="copiedPage === @js($pageKey) ? 'Copied' : 'Copy'"></span>
+                                            <span x-text="copiedPage === @js($pageKey) ? 'Copied' : 'Copy'">Copy</span>
                                         </button>
+                                        @if ($summaryEditUrl)
+                                            <a href="{{ $summaryEditUrl }}" class="study-edit-btn">
+                                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                                <span>Edit</span>
+                                            </a>
+                                        @endif
                                         @if ($canManageMindmap && \App\Support\MindmapImage::page($pageKey) !== '')
                                             <button type="button"
                                                     class="study-mindmap-btn"

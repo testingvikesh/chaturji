@@ -34,24 +34,27 @@ class MaterialSummaryNote
 
         $cacheKey = 'material-summary-note:v6:'.$material->id.':'.$filename;
 
+        $note = null;
         try {
             $cached = Cache::get($cacheKey);
             if (is_array($cached) && isset($cached['pages'], $cached['fills'], $cached['wh_topics'], $cached['close']['revision_chain'], $cached['close']['quick_revision'])) {
-                return $cached;
+                $note = $cached;
             }
         } catch (\Throwable $e) {
             report($e);
         }
 
-        $note = self::load($filename) ?? $empty;
+        if ($note === null) {
+            $note = self::load($filename) ?? $empty;
 
-        try {
-            Cache::put($cacheKey, $note, ($note['pages'] !== [] || $note['fills'] !== [] || $note['wh_topics'] !== []) ? 600 : 60);
-        } catch (\Throwable $e) {
-            report($e);
+            try {
+                Cache::put($cacheKey, $note, ($note['pages'] !== [] || $note['fills'] !== [] || $note['wh_topics'] !== []) ? 600 : 60);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
-        return $note;
+        return MaterialSummaryNoteEditor::apply($note, $material);
     }
 
     public static function filename(Material $material): ?string
