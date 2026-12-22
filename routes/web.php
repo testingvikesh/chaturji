@@ -261,8 +261,11 @@ Route::middleware(['auth', 'teacher'])->prefix('teacher')->name('teacher.')->gro
     Route::get('/books/{subject}/topics/{materialTopic}', [TeacherBookController::class, 'topic'])->name('books.topics.show');
     Route::post('/books/{subject}/topics/{materialTopic}/clicks', [TeacherBookController::class, 'recordClick'])->name('books.topics.clicks');
     Route::get('/click-report', [TeacherClickReportController::class, 'index'])->name('click-report');
+    Route::get('/books/{subject}/topics/{materialTopic}/questions/create', [\App\Http\Controllers\Teacher\MaterialQuestionController::class, 'create'])->name('books.questions.create');
+    Route::post('/books/{subject}/topics/{materialTopic}/questions', [\App\Http\Controllers\Teacher\MaterialQuestionController::class, 'store'])->name('books.questions.store');
     Route::get('/books/{subject}/topics/{materialTopic}/questions/{questionKey}/edit', [\App\Http\Controllers\Teacher\MaterialQuestionController::class, 'edit'])->name('books.questions.edit');
     Route::put('/books/{subject}/topics/{materialTopic}/questions/{questionKey}', [\App\Http\Controllers\Teacher\MaterialQuestionController::class, 'update'])->name('books.questions.update');
+    Route::delete('/books/{subject}/topics/{materialTopic}/questions/{questionKey}', [\App\Http\Controllers\Teacher\MaterialQuestionController::class, 'destroy'])->name('books.questions.destroy');
     Route::post('/books/{subject}/topics/{materialTopic}/questions/{questionKey}/important', [\App\Http\Controllers\Teacher\MaterialQuestionController::class, 'important'])->name('books.questions.important');
     Route::get('/books/{subject}/topics/{materialTopic}/examples/{exampleKey}/edit', [\App\Http\Controllers\Teacher\MaterialExampleController::class, 'edit'])
         ->where('exampleKey', '[a-f0-9]{64}')

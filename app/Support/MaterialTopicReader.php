@@ -184,6 +184,7 @@ class MaterialTopicReader
 
         $questions = ChapterMaterialHelper::uniqueQuestions($questions);
         $questions = MaterialQuestionEditor::applyEdits($questions, $materialTopic->question_edits);
+        $questions = MaterialQuestionEditor::appendAdded($questions, $materialTopic->question_edits);
         $questionGroups = ChapterMaterialHelper::groupQuestions($questions);
         $questionGroupLabels = collect($questionGroups)->mapWithKeys(
             fn ($items, $type) => [$type => ChapterQuestion::labelForType((string) $type)]

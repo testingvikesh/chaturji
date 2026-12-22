@@ -38,11 +38,22 @@
                     @error('question_text')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
 
-                <div>
-                    <label class="admin-label">Options <span class="font-normal text-slate-400">(one per line, for MCQ / objective)</span></label>
-                    <x-math-editor name="options_text" :rows="5" :value="old('options_text', $optionsText)" placeholder="One option per line" />
-                    @error('options_text')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
-                </div>
+                @if (! empty($isMatch))
+                    <div>
+                        <label class="admin-label">Column A <span class="font-normal text-slate-400">(one per line)</span></label>
+                        <x-math-editor name="column_a_text" :rows="5" :value="old('column_a_text', $columnAText ?? '')" placeholder="One item per line" />
+                    </div>
+                    <div>
+                        <label class="admin-label">Column B <span class="font-normal text-slate-400">(one per line)</span></label>
+                        <x-math-editor name="column_b_text" :rows="5" :value="old('column_b_text', $columnBText ?? '')" placeholder="One item per line" />
+                    </div>
+                @else
+                    <div>
+                        <label class="admin-label">Options <span class="font-normal text-slate-400">(one per line, for MCQ / objective)</span></label>
+                        <x-math-editor name="options_text" :rows="5" :value="old('options_text', $optionsText)" placeholder="One option per line" />
+                        @error('options_text')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
+                    </div>
+                @endif
 
                 <div>
                     <label class="admin-label">Answer</label>
@@ -56,5 +67,17 @@
                 </div>
             </div>
         </form>
+
+        @if (! empty($isAdded))
+            <form method="POST"
+                  action="{{ route('teacher.books.questions.destroy', [$subject, $materialTopic, $questionKey]) }}"
+                  class="mt-4"
+                  onsubmit="return confirm('Delete this added question?')">
+                @csrf
+                @method('DELETE')
+                <input type="hidden" name="medium" value="{{ $medium }}">
+                <button type="submit" class="text-sm font-semibold text-red-600">Delete this added question</button>
+            </form>
+        @endif
     </div>
 </x-teacher-layout>

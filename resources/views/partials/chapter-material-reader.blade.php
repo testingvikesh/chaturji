@@ -60,6 +60,45 @@
         }
         : null;
 
+    $questionDeleteUrlBuilder = $canEditQuestions
+        ? function ($question) use ($subject, $materialTopic, $questionEditMedium) {
+            $key = (string) ($question->edit_key ?? '');
+            if ($key === '' || ! \App\Support\MaterialQuestionEditor::isAddedKey($key)) {
+                return null;
+            }
+
+            $params = [
+                'subject' => $subject,
+                'materialTopic' => $materialTopic,
+                'questionKey' => $key,
+            ];
+            if ($questionEditMedium) {
+                $params['medium'] = $questionEditMedium;
+            }
+
+            return route('teacher.books.questions.destroy', $params);
+        }
+        : null;
+
+    $questionAddUrlBuilder = $canEditQuestions
+        ? function (string $type) use ($subject, $materialTopic, $questionEditMedium) {
+            if (! in_array($type, \App\Support\MaterialQuestionEditor::ADDABLE_TYPES, true)) {
+                return null;
+            }
+
+            $params = [
+                'subject' => $subject,
+                'materialTopic' => $materialTopic,
+                'type' => $type,
+            ];
+            if ($questionEditMedium) {
+                $params['medium'] = $questionEditMedium;
+            }
+
+            return route('teacher.books.questions.create', $params);
+        }
+        : null;
+
     $questionImportantUrlBuilder = $canEditQuestions
         ? function ($question) use ($subject, $materialTopic, $questionEditMedium) {
             $key = (string) ($question->edit_key ?? '');
@@ -131,9 +170,21 @@
         }
     }
 
+    if ($canEditQuestions) {
+        foreach (\App\Support\MaterialQuestionEditor::ADDABLE_TYPES as $addType) {
+            if (! isset($otherQuestionGroups[$addType])) {
+                $otherQuestionGroups[$addType] = collect();
+            }
+        }
+        $otherQuestionGroups = \App\Support\ChapterMaterialHelper::orderQuestionGroups($otherQuestionGroups);
+    }
+
     $visibleQuestionLabels = collect($orderedQuestionGroups)->mapWithKeys(fn ($questions, $type) => [
         $type => $questionGroupLabels[$type] ?? \App\Models\ChapterQuestion::labelForType($type),
     ]);
+    foreach ($otherQuestionGroups as $type => $questions) {
+        $visibleQuestionLabels[$type] = $visibleQuestionLabels[$type] ?? \App\Models\ChapterQuestion::labelForType((string) $type);
+    }
 
     $totalQuestions = collect($orderedQuestionGroups)->sum(fn ($questions) => $questions->count());
 
@@ -282,6 +333,7 @@
                         this.openStudy('note');
                     }
                     if (!this.sectionWise) {
+                        this.openRequestedSection();
                         return;
                     }
                     this.$root.querySelectorAll('details[data-section]').forEach((gate) => {
@@ -295,6 +347,21 @@
                         });
                     });
                     this.openSections = {};
+                    this.openRequestedSection();
+                },
+                openRequestedSection() {
+                    const openAnchor = new URLSearchParams(window.location.search).get('open');
+                    if (!openAnchor) {
+                        return;
+                    }
+                    const gate = document.getElementById('gate-' + openAnchor);
+                    if (gate && gate.tagName === 'DETAILS') {
+                        gate.open = true;
+                    }
+                    const target = document.getElementById(openAnchor) || gate;
+                    if (target) {
+                        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
                 },
                 closeOtherSections(gate) {
                     this.$root.querySelectorAll('details[data-section]').forEach((other) => {
@@ -1469,6 +1536,8 @@
                 'blockClass' => $nextBlockClass(),
                 'questionEditUrlBuilder' => $questionEditUrlBuilder,
                 'questionImportantUrlBuilder' => $questionImportantUrlBuilder,
+                'questionDeleteUrlBuilder' => $questionDeleteUrlBuilder ?? null,
+                'questionAddUrl' => is_callable($questionAddUrlBuilder ?? null) ? $questionAddUrlBuilder($type) : null,
             ])
         </x-material-detail-gate>
     @endforeach

@@ -9,6 +9,7 @@
     'sectionType' => null,
     'questionEditUrl' => null,
     'questionImportantUrl' => null,
+    'questionDeleteUrl' => null,
 ])
 
 @php
@@ -99,6 +100,16 @@
                            title="Edit question">
                             Edit
                         </a>
+                    @endif
+                    @if (! empty($questionDeleteUrl))
+                        <form method="POST" action="{{ $questionDeleteUrl }}" onsubmit="return confirm('Delete this added question?')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit"
+                                    class="shrink-0 inline-flex h-9 items-center rounded-lg border border-red-100 bg-red-50 px-2.5 text-xs font-semibold text-red-600">
+                                Delete
+                            </button>
+                        </form>
                     @endif
                 </div>
             </div>
