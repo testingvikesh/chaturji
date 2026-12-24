@@ -177,17 +177,26 @@ class MaterialBrowserController extends Controller
         );
 
         $chapterNo = trim((string) $request->input('chapter_no', ''));
+        $chapterName = trim((string) $request->input('chapter_name', ''));
         if ($chapterNo === '' || mb_strlen($chapterNo) > 64) {
             return redirect()
                 ->route('admin.materials.subject', [$medium, $subject])
                 ->with('error', 'Enter a chapter number.');
         }
-
-        $oldNo = trim((string) $material->chapter_no);
-        if (strcasecmp($oldNo, $chapterNo) === 0) {
+        if ($chapterName === '' || mb_strlen($chapterName) > 255) {
             return redirect()
                 ->route('admin.materials.subject', [$medium, $subject])
-                ->with('success', 'Chapter number saved.');
+                ->with('error', 'Enter a chapter name.');
+        }
+
+        $oldNo = trim((string) $material->chapter_no);
+        $oldName = trim((string) $material->displayChapterName());
+        $numberChanged = strcasecmp($oldNo, $chapterNo) !== 0;
+        $nameChanged = $oldName !== $chapterName;
+        if (! $numberChanged && ! $nameChanged) {
+            return redirect()
+                ->route('admin.materials.subject', [$medium, $subject])
+                ->with('success', 'Chapter saved.');
         }
 
         $siblings = Material::query()
@@ -210,7 +219,7 @@ class MaterialBrowserController extends Controller
             ->map(fn ($id) => (int) $id)
             ->all();
 
-        $taken = $siblings->contains(function (Material $row) use ($groupIds, $chapterNo) {
+        $taken = $numberChanged && $siblings->contains(function (Material $row) use ($groupIds, $chapterNo) {
             return ! in_array((int) $row->id, $groupIds, true)
                 && strcasecmp(trim((string) $row->chapter_no), $chapterNo) === 0;
         });
@@ -222,43 +231,65 @@ class MaterialBrowserController extends Controller
 
         $sortOrder = (int) preg_replace('/\D+/', '', $chapterNo);
 
-        DB::transaction(function () use ($siblings, $groupIds, $chapterNo, $sortOrder) {
+        DB::transaction(function () use ($siblings, $groupIds, $chapterNo, $chapterName, $sortOrder, $numberChanged, $nameChanged, $oldName) {
             foreach ($siblings as $row) {
                 if (! in_array((int) $row->id, $groupIds, true)) {
                     continue;
                 }
 
-                $payload = ['chapter_no' => $chapterNo];
-                if (trim((string) $row->material_json_name) === '') {
-                    $pinned = $this->pinnedMaterialJsonName($row);
-                    if ($pinned !== null) {
-                        $payload['material_json_name'] = $pinned;
+                $payload = [];
+                if ($numberChanged) {
+                    $payload['chapter_no'] = $chapterNo;
+                    if (trim((string) $row->material_json_name) === '') {
+                        $pinned = $this->pinnedMaterialJsonName($row);
+                        if ($pinned !== null) {
+                            $payload['material_json_name'] = $pinned;
+                        }
                     }
                 }
-                $row->update($payload);
+                if ($nameChanged) {
+                    $payload['chapter_name'] = $chapterName;
+                    if (trim((string) $row->title) === '' || strcasecmp(trim((string) $row->title), $oldName) === 0) {
+                        $payload['title'] = $chapterName;
+                    }
+                }
+                if ($payload !== []) {
+                    $row->update($payload);
+                }
 
-                if ($row->chapter_id && $sortOrder > 0) {
-                    \App\Models\Chapter::query()->whereKey($row->chapter_id)->update(['sort_order' => $sortOrder]);
+                if ($row->chapter_id) {
+                    $chapterUpdate = [];
+                    if ($numberChanged && $sortOrder > 0) {
+                        $chapterUpdate['sort_order'] = $sortOrder;
+                    }
+                    if ($nameChanged) {
+                        $chapterUpdate['name'] = $chapterName;
+                    }
+                    if ($chapterUpdate !== []) {
+                        \App\Models\Chapter::query()->whereKey($row->chapter_id)->update($chapterUpdate);
+                    }
                 }
             }
         });
 
-        foreach ($groupIds as $materialId) {
-            $row = $siblings->first(fn (Material $item) => (int) $item->id === (int) $materialId);
-            if (! $row) {
-                continue;
-            }
-            $summaryFile = MaterialSummaryNote::filename($row);
-            $swadhyayFile = MaterialSwadhyay::filename($row);
-            try {
-                if ($summaryFile) {
-                    Cache::forget('material-summary-note:v6:'.$materialId.':'.$summaryFile);
+        if ($numberChanged) {
+            foreach ($groupIds as $materialId) {
+                $row = $siblings->first(fn (Material $item) => (int) $item->id === (int) $materialId);
+                if (! $row) {
+                    continue;
                 }
-                if ($swadhyayFile) {
-                    Cache::forget('material-swadhyay:v2:'.$materialId.':'.$swadhyayFile);
+                $summaryFile = MaterialSummaryNote::filename($row);
+                $swadhyayFile = MaterialSwadhyay::filename($row);
+                try {
+                    if ($summaryFile) {
+                        Cache::forget('material-summary-note:v6:'.$materialId.':'.$summaryFile);
+                    }
+                    if ($swadhyayFile) {
+                        Cache::forget('material-swadhyay:v2:'.$materialId.':'.$swadhyayFile);
+                    }
+                } catch (\Throwable $e) {
+                    report($e);
                 }
-            } catch (\Throwable $e) {
-                report($e);
             }
         }
 
@@ -266,20 +297,22 @@ class MaterialBrowserController extends Controller
         Material::forgetStandardSubjectListCache($standard);
 
         ActivityLogger::log(
-            'admin.material.chapter.number',
-            'Changed chapter number from '.($oldNo !== '' ? $oldNo : '—').' to '.$chapterNo.' on '.$material->displayChapterName(),
+            'admin.material.chapter.update',
+            'Updated chapter '.($oldNo !== '' ? $oldNo : '—').' '.$oldName.' to '.$chapterNo.' '.$chapterName,
             $subject,
             [
                 'material_id' => (int) $material->id,
                 'old_chapter_no' => $oldNo,
                 'chapter_no' => $chapterNo,
+                'old_chapter_name' => $oldName,
+                'chapter_name' => $chapterName,
                 'medium' => $medium,
             ]
         );
 
         return redirect()
             ->route('admin.materials.subject', [$medium, $subject])
-            ->with('success', 'Chapter number updated.');
+            ->with('success', 'Chapter updated.');
     }
 
     public function destroyChapter(string $medium, Subject $subject, Material $material): RedirectResponse

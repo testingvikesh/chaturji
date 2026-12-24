@@ -129,7 +129,7 @@
                         @if ($canEditChapterNo)
                             <form method="POST"
                                   action="{{ route('admin.materials.chapters.chapter-no', [$topicRouteExtra['medium'] ?? 'english', $subject, $material]) }}"
-                                  style="display:flex;align-items:center;gap:6px;">
+                                  style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
                                 @csrf
                                 @method('PUT')
                                 <input type="text"
@@ -139,6 +139,13 @@
                                        required
                                        aria-label="Chapter number"
                                        style="width:4.2rem;border:1px solid #cbd5e1;border-radius:999px;padding:6px 8px;font-size:13px;font-weight:800;color:#1a367c;text-align:center;">
+                                <input type="text"
+                                       name="chapter_name"
+                                       value="{{ $material->displayChapterName() }}"
+                                       maxlength="255"
+                                       required
+                                       aria-label="Chapter name"
+                                       style="width:11rem;max-width:42vw;border:1px solid #cbd5e1;border-radius:999px;padding:6px 10px;font-size:13px;font-weight:700;color:#1a367c;">
                                 <button type="submit" style="border:1px solid #1a367c;background:#1a367c;color:#fff;border-radius:999px;padding:7px 12px;font-weight:800;font-size:12px;cursor:pointer;">Save</button>
                             </form>
                         @endif
