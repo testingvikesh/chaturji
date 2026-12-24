@@ -12,6 +12,7 @@ use App\Support\MaterialTopicReader;
 use App\Support\MaterialWorkedExamples;
 use App\Support\ActivityLogger;
 use App\Support\MaterialSummaryNote;
+use App\Support\MaterialSwadhyay;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -162,6 +163,125 @@ class MaterialBrowserController extends Controller
         ]);
     }
 
+    public function updateChapterNo(Request $request, string $medium, Subject $subject, Material $material): RedirectResponse
+    {
+        $medium = $this->normalizeMediumOrFail($medium);
+        abort_unless($subject->is_active, 404);
+        $subject->loadMissing('standard');
+        $standard = $subject->standard;
+        abort_unless($standard && $standard->is_active, 404);
+        abort_unless(
+            $material->matchesStudentSubject($subject)
+            && Material::normalizeMedium($material->medium) === $medium,
+            404
+        );
+
+        $chapterNo = trim((string) $request->input('chapter_no', ''));
+        if ($chapterNo === '' || mb_strlen($chapterNo) > 64) {
+            return redirect()
+                ->route('admin.materials.subject', [$medium, $subject])
+                ->with('error', 'Enter a chapter number.');
+        }
+
+        $oldNo = trim((string) $material->chapter_no);
+        if (strcasecmp($oldNo, $chapterNo) === 0) {
+            return redirect()
+                ->route('admin.materials.subject', [$medium, $subject])
+                ->with('success', 'Chapter number saved.');
+        }
+
+        $siblings = Material::query()
+            ->forSubject($subject)
+            ->forMedium($medium)
+            ->get();
+
+        $groupIds = $siblings
+            ->filter(function (Material $row) use ($material, $oldNo) {
+                if ((int) $row->id === (int) $material->id) {
+                    return true;
+                }
+                if ($oldNo === '') {
+                    return false;
+                }
+
+                return strcasecmp(trim((string) $row->chapter_no), $oldNo) === 0;
+            })
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $taken = $siblings->contains(function (Material $row) use ($groupIds, $chapterNo) {
+            return ! in_array((int) $row->id, $groupIds, true)
+                && strcasecmp(trim((string) $row->chapter_no), $chapterNo) === 0;
+        });
+        if ($taken) {
+            return redirect()
+                ->route('admin.materials.subject', [$medium, $subject])
+                ->with('error', 'Chapter '.$chapterNo.' is already used in this subject.');
+        }
+
+        $sortOrder = (int) preg_replace('/\D+/', '', $chapterNo);
+
+        DB::transaction(function () use ($siblings, $groupIds, $chapterNo, $sortOrder) {
+            foreach ($siblings as $row) {
+                if (! in_array((int) $row->id, $groupIds, true)) {
+                    continue;
+                }
+
+                $payload = ['chapter_no' => $chapterNo];
+                if (trim((string) $row->material_json_name) === '') {
+                    $pinned = $this->pinnedMaterialJsonName($row);
+                    if ($pinned !== null) {
+                        $payload['material_json_name'] = $pinned;
+                    }
+                }
+                $row->update($payload);
+
+                if ($row->chapter_id && $sortOrder > 0) {
+                    \App\Models\Chapter::query()->whereKey($row->chapter_id)->update(['sort_order' => $sortOrder]);
+                }
+            }
+        });
+
+        foreach ($groupIds as $materialId) {
+            $row = $siblings->first(fn (Material $item) => (int) $item->id === (int) $materialId);
+            if (! $row) {
+                continue;
+            }
+            $summaryFile = MaterialSummaryNote::filename($row);
+            $swadhyayFile = MaterialSwadhyay::filename($row);
+            try {
+                if ($summaryFile) {
+                    Cache::forget('material-summary-note:v6:'.$materialId.':'.$summaryFile);
+                }
+                if ($swadhyayFile) {
+                    Cache::forget('material-swadhyay:v2:'.$materialId.':'.$swadhyayFile);
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        Material::forgetStudentSubjectCache((int) $subject->id);
+        Material::forgetStandardSubjectListCache($standard);
+
+        ActivityLogger::log(
+            'admin.material.chapter.number',
+            'Changed chapter number from '.($oldNo !== '' ? $oldNo : '—').' to '.$chapterNo.' on '.$material->displayChapterName(),
+            $subject,
+            [
+                'material_id' => (int) $material->id,
+                'old_chapter_no' => $oldNo,
+                'chapter_no' => $chapterNo,
+                'medium' => $medium,
+            ]
+        );
+
+        return redirect()
+            ->route('admin.materials.subject', [$medium, $subject])
+            ->with('success', 'Chapter number updated.');
+    }
+
     public function destroyChapter(string $medium, Subject $subject, Material $material): RedirectResponse
     {
         $medium = $this->normalizeMediumOrFail($medium);
@@ -253,6 +373,21 @@ class MaterialBrowserController extends Controller
             'examples' => $examples,
             'readerNav' => $this->readerNav($subject->standard, $medium),
         ]);
+    }
+
+    private function pinnedMaterialJsonName(Material $material): ?string
+    {
+        $medium = Material::normalizeMedium($material->medium);
+        $standard = preg_replace('/\D+/', '', (string) $material->standard) ?: '';
+        $subject = strtolower(trim((string) $material->subject));
+        $subject = preg_replace('/[^a-z0-9]+/', '', $subject) ?? '';
+        $chapter = preg_replace('/\D+/', '', (string) $material->chapter_no) ?: '';
+
+        if ($medium === null || $standard === '' || $subject === '' || $chapter === '') {
+            return null;
+        }
+
+        return "{$medium}-std{$standard}-{$subject}-ch{$chapter}-material-ai.json";
     }
 
     private function normalizeMediumOrFail(string $medium): string

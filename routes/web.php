@@ -401,6 +401,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('/materials/{medium}/subjects/{subject}/materials/{material}', [MaterialBrowserController::class, 'destroyChapter'])
             ->where('medium', 'english|gujarati|hindi')
             ->name('materials.chapters.destroy');
+        Route::put('/materials/{medium}/subjects/{subject}/materials/{material}/chapter-no', [MaterialBrowserController::class, 'updateChapterNo'])
+            ->where('medium', 'english|gujarati|hindi')
+            ->name('materials.chapters.chapter-no');
 
         Route::get('/change-password', [ChangePasswordController::class, 'edit'])->name('change-password');
         Route::get('/prompts', [PromptController::class, 'index'])->name('prompts.index');

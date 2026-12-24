@@ -16,12 +16,13 @@ class MaterialSwadhyay
     public static function forMaterial(Material $material): array
     {
         $empty = ['title' => 'સ્વાધ્યાય', 'sections' => [], 'total' => 0];
-        $filename = self::filename($material);
-        if ($filename === null) {
+        $filenames = self::filenames($material);
+        if ($filenames === []) {
             return $empty;
         }
 
-        $cacheKey = 'material-swadhyay:v1:'.$material->id.':'.$filename;
+        $filename = $filenames[0];
+        $cacheKey = 'material-swadhyay:v2:'.$material->id.':'.$filename;
 
         try {
             $cached = Cache::get($cacheKey);
@@ -32,7 +33,14 @@ class MaterialSwadhyay
             report($e);
         }
 
-        $pack = self::load($filename) ?? $empty;
+        $pack = $empty;
+        foreach ($filenames as $candidate) {
+            $loaded = self::load($candidate);
+            if ($loaded !== null) {
+                $pack = $loaded;
+                break;
+            }
+        }
 
         try {
             Cache::put($cacheKey, $pack, $pack['total'] > 0 ? 600 : 60);
@@ -65,6 +73,33 @@ class MaterialSwadhyay
         }
 
         return "{$medium}-std{$standard}-{$subject}-ch{$chapter}-chapter-{$chapter}-swadhyay.json";
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function filenames(Material $material): array
+    {
+        $names = [];
+        $primary = self::filename($material);
+        if ($primary) {
+            $names[] = $primary;
+        }
+
+        $jsonName = trim((string) $material->material_json_name);
+        if ($jsonName !== '') {
+            $slug = preg_replace('/-material-ai\.json$/i', '', $jsonName) ?? $jsonName;
+            $slug = preg_replace('/\.json$/i', '', $slug) ?? $slug;
+            $slug = trim((string) $slug);
+            if ($slug !== '' && preg_match('/ch(\d+)/i', $slug, $match)) {
+                $alt = $slug.'-chapter-'.$match[1].'-swadhyay.json';
+                if (! in_array($alt, $names, true)) {
+                    $names[] = $alt;
+                }
+            }
+        }
+
+        return $names;
     }
 
     /**

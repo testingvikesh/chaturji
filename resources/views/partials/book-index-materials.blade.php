@@ -7,6 +7,7 @@
     'emptyText' => 'No material chapters available for this subject yet.',
     'topicsClickable' => true,
     'canDeleteChapter' => false,
+    'canEditChapterNo' => false,
 ])
 
 @php
@@ -15,6 +16,7 @@
     $isExampleSubject = MaterialWorkedExamples::isExampleSubject($subject);
     $topicsClickable = (bool) $topicsClickable;
     $canDeleteChapter = (bool) $canDeleteChapter;
+    $canEditChapterNo = (bool) $canEditChapterNo;
     $topicRouteExtraQuery = $topicRouteExtra === [] ? '' : ('?'.http_build_query($topicRouteExtra));
 
     // Build topic URLs without calling route() hundreds of times.
@@ -122,15 +124,34 @@
                     </button>
                 @endif
                 </div>
-                @if ($canDeleteChapter)
-                    <form method="POST"
-                          action="{{ route('admin.materials.chapters.destroy', [$topicRouteExtra['medium'] ?? 'english', $subject, $material]) }}"
-                          onsubmit="return confirm('Delete this chapter and its topics from books?')"
-                          style="display:flex;align-items:center;padding:0 14px 0 0;">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" style="border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:999px;padding:7px 12px;font-weight:800;font-size:12px;cursor:pointer;">Delete</button>
-                    </form>
+                @if ($canEditChapterNo || $canDeleteChapter)
+                    <div style="display:flex;align-items:center;gap:8px;padding:0 14px 0 8px;flex-shrink:0;">
+                        @if ($canEditChapterNo)
+                            <form method="POST"
+                                  action="{{ route('admin.materials.chapters.chapter-no', [$topicRouteExtra['medium'] ?? 'english', $subject, $material]) }}"
+                                  style="display:flex;align-items:center;gap:6px;">
+                                @csrf
+                                @method('PUT')
+                                <input type="text"
+                                       name="chapter_no"
+                                       value="{{ $material->chapter_no }}"
+                                       maxlength="64"
+                                       required
+                                       aria-label="Chapter number"
+                                       style="width:4.2rem;border:1px solid #cbd5e1;border-radius:999px;padding:6px 8px;font-size:13px;font-weight:800;color:#1a367c;text-align:center;">
+                                <button type="submit" style="border:1px solid #1a367c;background:#1a367c;color:#fff;border-radius:999px;padding:7px 12px;font-weight:800;font-size:12px;cursor:pointer;">Save</button>
+                            </form>
+                        @endif
+                        @if ($canDeleteChapter)
+                            <form method="POST"
+                                  action="{{ route('admin.materials.chapters.destroy', [$topicRouteExtra['medium'] ?? 'english', $subject, $material]) }}"
+                                  onsubmit="return confirm('Delete this chapter and its topics from books?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" style="border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:999px;padding:7px 12px;font-weight:800;font-size:12px;cursor:pointer;">Delete</button>
+                            </form>
+                        @endif
+                    </div>
                 @endif
                 </div>
 
